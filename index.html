@@ -38,7 +38,7 @@
             display: none;
             position: absolute; top: 15px; left: 70px; z-index: 1000;
             background: rgba(20, 25, 30, 0.95); padding: 14px; border-radius: 4px;
-            width: 245px; border-top: 3px solid #ff3b30; color: var(--tz-text);
+            width: 255px; border-top: 3px solid #ff3b30; color: var(--tz-text);
             backdrop-filter: blur(6px); box-shadow: 0 4px 15px rgba(0,0,0,0.6);
         }
 
@@ -177,6 +177,18 @@
                 <td class="info-val" id="tel-att">0.0° / 0.0°</td>
             </tr>
             <tr>
+                <td class="info-label">TRIP DÍA:</td>
+                <td class="info-val" style="color: #ff6b35;" id="tel-trip-day">0.00 NM</td>
+            </tr>
+            <tr>
+                <td class="info-label">TRIP ÚLT. HORA:</td>
+                <td class="info-val" style="color: #ff6b35;" id="tel-trip-hour">0.00 NM</td>
+            </tr>
+            <tr>
+                <td class="info-label">TIEMPO PARADA:</td>
+                <td class="info-val" style="color: #e67e22;" id="tel-stop-time">0h 00m</td>
+            </tr>
+            <tr>
                 <td class="info-label">AIS CAPTADOS:</td>
                 <td class="info-val" style="color: #f1c40f;" id="tel-ais-count">0</td>
             </tr>
@@ -238,11 +250,16 @@
         const markers = {};
         const vesselCurrentData = {};
         const tracks = {};
+        const trackHistory = {}; // Puntos en movimiento (>= 0.5 kn) para Trip Día y Trip Última Hora
+        const dailyLogs = {};    // Todos los registros del día (en movimiento o parados) para Tiempo en Parada
         let currentFocus = "all";
         let isRulerActive = false;
         let showTracks = true;
         let showSeaMarks = true;
         let currentDayString = getLocalDayString();
+
+        // Velocidad < 0.5 kn se considera PARADO (no suma avance ni millas; suma tiempo en parada)
+        const STOP_SPEED_THRESHOLD = 0.5;
 
         function getLocalDayString() {
             const now = new Date();
@@ -262,6 +279,64 @@
             return true;
         }
 
+        function calcDistanceNM(lat1, lon1, lat2, lon2) {
+            const R_NM = 3440.065;
+            const toRad = deg => deg * Math.PI / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R_NM * c;
+        }
+
+        // Calcula Trip Total del Día y Trip de la Última Hora
+        function getVesselTrips(id) {
+            const pts = trackHistory[id] || [];
+            if (pts.length === 0) return { dayNM: 0, hourNM: 0 };
+
+            const oneHourAgoMs = Date.now() - (60 * 60 * 1000);
+            let dayNM = 0;
+            let hourNM = 0;
+
+            for (let i = 0; i < pts.length; i++) {
+                dayNM += pts[i].segDistNM;
+                if (pts[i].timeMs >= oneHourAgoMs) {
+                    hourNM += pts[i].segDistNM;
+                }
+            }
+            return { dayNM, hourNM };
+        }
+
+        // Calcula el tiempo total en parada del día (velocidad < 0.5 kn)
+        function getVesselStopTimeFormatted(id) {
+            const logs = dailyLogs[id] || [];
+            if (logs.length === 0) return '0h 00m';
+
+            let stopMs = 0;
+            for (let i = 0; i < logs.length - 1; i++) {
+                if (logs[i].speedKn < STOP_SPEED_THRESHOLD) {
+                    const diff = logs[i + 1].timeMs - logs[i].timeMs;
+                    if (diff > 0) stopMs += diff;
+                }
+            }
+
+            // Si el último reporte recibido del día sigue con velocidad < 0.5 kn, sumar el tiempo transcurrido hasta ahora
+            const lastLog = logs[logs.length - 1];
+            if (lastLog && lastLog.speedKn < STOP_SPEED_THRESHOLD) {
+                const nowMs = Date.now();
+                if (nowMs > lastLog.timeMs) {
+                    stopMs += (nowMs - lastLog.timeMs);
+                }
+            }
+
+            const totalMinutes = Math.floor(stopMs / 60000);
+            const hours = Math.floor(totalMinutes / 60);
+            const mins = totalMinutes % 60;
+            return `${hours}h ${String(mins).padStart(2, '0')}m`;
+        }
+
         function formatNauticalCoord(val, isLat) {
             const dir = isLat ? (val >= 0 ? 'N' : 'S') : (val >= 0 ? 'E' : 'W');
             const abs = Math.abs(val);
@@ -270,14 +345,12 @@
             return `${String(deg).padStart(isLat ? 2 : 3, '0')}° ${min}' ${dir}`;
         }
 
-        // Lee el rumbo actual desde la columna 'rumbo' (nmea_logs) o 'heading'/'cog' (ais_live)
         function getRumbo(data) {
             const val = data.rumbo ?? data.heading ?? data.cog ?? 0;
             const num = parseFloat(val);
             return isNaN(num) ? 0 : num;
         }
 
-        // Lee la velocidad actual desde la columna 'velocidad' (nmea_logs) o 'sog' (ais_live)
         function getVelocidad(data) {
             const val = data.velocidad ?? data.sog ?? 0;
             const num = parseFloat(val);
@@ -295,11 +368,14 @@
             const name = (data.ship_name || data.ship_id || currentFocus).toString().toUpperCase();
             const lat = parseFloat(data.lat);
             const lon = parseFloat(data.lon);
-            const vel = getVelocidad(data).toFixed(1);
+            const velNum = getVelocidad(data);
+            const vel = velNum.toFixed(1);
             const rumbo = getRumbo(data).toFixed(1);
             const pitch = data.pitch !== undefined && data.pitch !== null ? `${parseFloat(data.pitch).toFixed(1)}°` : '--';
             const roll = data.roll !== undefined && data.roll !== null ? `${parseFloat(data.roll).toFixed(1)}°` : '--';
 
+            const trips = getVesselTrips(currentFocus);
+            const stopTimeStr = getVesselStopTimeFormatted(currentFocus);
             const aisCount = Object.values(markers).filter(m => m.vesselType === 'ais' && m.sentBy === currentFocus).length;
 
             let timeStr = '--';
@@ -312,9 +388,12 @@
             document.getElementById('tel-name').innerText = name;
             document.getElementById('tel-lat').innerText = formatNauticalCoord(lat, true);
             document.getElementById('tel-lon').innerText = formatNauticalCoord(lon, false);
-            document.getElementById('tel-sog').innerText = `${vel} kn`;
+            document.getElementById('tel-sog').innerText = velNum < STOP_SPEED_THRESHOLD ? `${vel} kn (PARADO)` : `${vel} kn`;
             document.getElementById('tel-rumbo').innerText = `${rumbo}°`;
             document.getElementById('tel-att').innerText = `${pitch} / ${roll}`;
+            document.getElementById('tel-trip-day').innerText = `${trips.dayNM.toFixed(2)} NM`;
+            document.getElementById('tel-trip-hour').innerText = `${trips.hourNM.toFixed(2)} NM`;
+            document.getElementById('tel-stop-time').innerText = stopTimeStr;
             document.getElementById('tel-ais-count').innerText = aisCount;
             document.getElementById('tel-time').innerText = timeStr;
 
@@ -466,15 +545,25 @@
             });
         }
 
-        function appendToTrack(id, lat, lon, dateEvent) {
+        // Registra el historial del día para tiempo en parada (< 0.5 kn) y traza el track solo si >= 0.5 kn
+        function processDailyActivity(id, lat, lon, dateEvent, speedKn) {
             if (!isValidCoordinate(lat, lon)) return;
 
-            if (dateEvent) {
-                const eventDate = new Date(dateEvent);
-                const startOfToday = new Date();
-                startOfToday.setHours(0, 0, 0, 0);
-                if (eventDate < startOfToday) return;
+            const eventTimeMs = dateEvent ? new Date(dateEvent).getTime() : Date.now();
+            const startOfToday = new Date();
+            startOfToday.setHours(0, 0, 0, 0);
+            if (eventTimeMs < startOfToday.getTime()) return;
+
+            // 1. Registrar evento en cronología diaria para el cálculo de Tiempo en Parada (< 0.5 kn)
+            if (!dailyLogs[id]) dailyLogs[id] = [];
+            const dLogs = dailyLogs[id];
+            const lastLog = dLogs[dLogs.length - 1];
+            if (!lastLog || eventTimeMs > lastLog.timeMs) {
+                dLogs.push({ timeMs: eventTimeMs, speedKn });
             }
+
+            // 2. Si velocidad < 0.5 kn está PARADO: no suma avance ni millas al track
+            if (speedKn < STOP_SPEED_THRESHOLD) return;
 
             if (!tracks[id]) {
                 tracks[id] = L.polyline([], {
@@ -485,16 +574,22 @@
                 });
             }
 
-            const latlngs = tracks[id].getLatLngs();
-            const lastPt = latlngs[latlngs.length - 1];
-
-            if (lastPt) {
-                if (lastPt.lat === lat && lastPt.lng === lon) return;
-                const deltaLat = Math.abs(lat - lastPt.lat);
-                const deltaLon = Math.abs(lon - lastPt.lng);
-                if (deltaLat > 0.5 || deltaLon > 0.5) return;
+            if (!trackHistory[id]) {
+                trackHistory[id] = [];
             }
 
+            const history = trackHistory[id];
+            const lastEntry = history[history.length - 1];
+            let segDistNM = 0;
+
+            if (lastEntry) {
+                if (lastEntry.lat === lat && lastEntry.lon === lon) return;
+                if (Math.abs(lat - lastEntry.lat) > 0.5 || Math.abs(lon - lastEntry.lon) > 0.5) return;
+
+                segDistNM = calcDistanceNM(lastEntry.lat, lastEntry.lon, lat, lon);
+            }
+
+            history.push({ lat, lon, timeMs: eventTimeMs, segDistNM });
             tracks[id].addLatLng([lat, lon]);
             applyTrackVisibility(id);
         }
@@ -504,6 +599,8 @@
                 map.removeLayer(tracks[id]);
                 delete tracks[id];
             });
+            Object.keys(trackHistory).forEach(id => delete trackHistory[id]);
+            Object.keys(dailyLogs).forEach(id => delete dailyLogs[id]);
         }
 
         function applyTrackVisibility(targetId) {
@@ -536,17 +633,17 @@
             const lat = parseFloat(data.lat), lon = parseFloat(data.lon);
             if (!isValidCoordinate(lat, lon)) return;
 
-            // Guardar SIEMPRE el paquete actual recibido
             vesselCurrentData[id] = data;
 
+            const speedKn = getVelocidad(data);
+            const rumbo = getRumbo(data);
+
             if (type === 'propio') {
-                appendToTrack(id, lat, lon, data.date_event);
+                processDailyActivity(id, lat, lon, data.date_event, speedKn);
             }
 
             const name = (data.ship_name || data.ship_id || id).toString().toUpperCase();
             const color = (type === 'propio') ? '#ff3b30' : '#007aff';
-            const rumbo = getRumbo(data);
-            const vel = getVelocidad(data).toFixed(1);
 
             if (!markers[id]) {
                 markers[id] = L.marker([lat, lon], { icon: createIcon(color, rumbo) });
@@ -569,7 +666,7 @@
             markers[id].bindPopup(`
                 <div style="background:#14191e; color:white; font-size:11px;">
                     <b>${name}</b><br>
-                    VEL: ${vel} kn | RUMBO: ${rumbo.toFixed(1)}°<br>
+                    VEL: ${speedKn.toFixed(1)} kn | RUMBO: ${rumbo.toFixed(1)}°<br>
                     ${type === 'ais' ? `<small style="color:yellow">Vía: ${data.source_id}</small>` : ''}
                 </div>`);
 
@@ -651,6 +748,7 @@
             })
             .subscribe();
 
+        // Actualizar tiempo en parada, ventana de última hora y cambio de día cada minuto
         setInterval(() => {
             const todayStr = getLocalDayString();
             if (todayStr !== currentDayString) {
@@ -658,6 +756,7 @@
                 clearAllTracks();
                 document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
             }
+            updateTelemetryPanel();
         }, 60000);
 
         document.getElementById('shipSelector').onchange = (e) => {
