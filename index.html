@@ -165,12 +165,16 @@
                 <td class="info-val" id="tel-lon">--</td>
             </tr>
             <tr>
-                <td class="info-label">VELOCIDAD (SOG):</td>
+                <td class="info-label">VELOCIDAD:</td>
                 <td class="info-val" style="color: var(--tz-accent);" id="tel-sog">0.0 kn</td>
             </tr>
             <tr>
-                <td class="info-label">RUMBO (COG / HDG):</td>
-                <td class="info-val" id="tel-cog">0°</td>
+                <td class="info-label">RUMBO:</td>
+                <td class="info-val" id="tel-rumbo">0.0°</td>
+            </tr>
+            <tr>
+                <td class="info-label">PITCH / ROLL:</td>
+                <td class="info-val" id="tel-att">0.0° / 0.0°</td>
             </tr>
             <tr>
                 <td class="info-label">AIS CAPTADOS:</td>
@@ -232,7 +236,7 @@
         const rulerControl = L.control.polylineMeasure({ position: 'topleft', unit: 'nauticalmiles' }).addTo(map);
 
         const markers = {};
-        const vesselLatestData = {};
+        const vesselCurrentData = {};
         const tracks = {};
         let currentFocus = "all";
         let isRulerActive = false;
@@ -258,7 +262,6 @@
             return true;
         }
 
-        // Formatea coordenadas decimales a formato náutico (Grados y Minutos decimales)
         function formatNauticalCoord(val, isLat) {
             const dir = isLat ? (val >= 0 ? 'N' : 'S') : (val >= 0 ? 'E' : 'W');
             const abs = Math.abs(val);
@@ -267,21 +270,35 @@
             return `${String(deg).padStart(isLat ? 2 : 3, '0')}° ${min}' ${dir}`;
         }
 
-        // Actualiza la ventana superior izquierda con los datos en vivo del barco seleccionado
+        // Lee el rumbo actual desde la columna 'rumbo' (nmea_logs) o 'heading'/'cog' (ais_live)
+        function getRumbo(data) {
+            const val = data.rumbo ?? data.heading ?? data.cog ?? 0;
+            const num = parseFloat(val);
+            return isNaN(num) ? 0 : num;
+        }
+
+        // Lee la velocidad actual desde la columna 'velocidad' (nmea_logs) o 'sog' (ais_live)
+        function getVelocidad(data) {
+            const val = data.velocidad ?? data.sog ?? 0;
+            const num = parseFloat(val);
+            return isNaN(num) ? 0 : num;
+        }
+
         function updateTelemetryPanel() {
             const panel = document.getElementById('telemetryPanel');
-            if (currentFocus === 'all' || !vesselLatestData[currentFocus]) {
+            if (currentFocus === 'all' || !vesselCurrentData[currentFocus]) {
                 panel.style.display = 'none';
                 return;
             }
 
-            const data = vesselLatestData[currentFocus];
+            const data = vesselCurrentData[currentFocus];
             const name = (data.ship_name || data.ship_id || currentFocus).toString().toUpperCase();
             const lat = parseFloat(data.lat);
             const lon = parseFloat(data.lon);
-            const sog = parseFloat(data.sog || 0).toFixed(1);
-            const cog = parseFloat(data.cog || 0).toFixed(0);
-            const hdg = data.heading !== undefined && data.heading !== null ? `${parseFloat(data.heading).toFixed(0)}°` : '--';
+            const vel = getVelocidad(data).toFixed(1);
+            const rumbo = getRumbo(data).toFixed(1);
+            const pitch = data.pitch !== undefined && data.pitch !== null ? `${parseFloat(data.pitch).toFixed(1)}°` : '--';
+            const roll = data.roll !== undefined && data.roll !== null ? `${parseFloat(data.roll).toFixed(1)}°` : '--';
 
             const aisCount = Object.values(markers).filter(m => m.vesselType === 'ais' && m.sentBy === currentFocus).length;
 
@@ -295,8 +312,9 @@
             document.getElementById('tel-name').innerText = name;
             document.getElementById('tel-lat').innerText = formatNauticalCoord(lat, true);
             document.getElementById('tel-lon').innerText = formatNauticalCoord(lon, false);
-            document.getElementById('tel-sog').innerText = `${sog} kn`;
-            document.getElementById('tel-cog').innerText = `${cog}° / ${hdg}`;
+            document.getElementById('tel-sog').innerText = `${vel} kn`;
+            document.getElementById('tel-rumbo').innerText = `${rumbo}°`;
+            document.getElementById('tel-att').innerText = `${pitch} / ${roll}`;
             document.getElementById('tel-ais-count').innerText = aisCount;
             document.getElementById('tel-time').innerText = timeStr;
 
@@ -518,7 +536,8 @@
             const lat = parseFloat(data.lat), lon = parseFloat(data.lon);
             if (!isValidCoordinate(lat, lon)) return;
 
-            vesselLatestData[id] = data;
+            // Guardar SIEMPRE el paquete actual recibido
+            vesselCurrentData[id] = data;
 
             if (type === 'propio') {
                 appendToTrack(id, lat, lon, data.date_event);
@@ -526,10 +545,11 @@
 
             const name = (data.ship_name || data.ship_id || id).toString().toUpperCase();
             const color = (type === 'propio') ? '#ff3b30' : '#007aff';
-            const heading = parseFloat(data.heading || data.cog || 0);
+            const rumbo = getRumbo(data);
+            const vel = getVelocidad(data).toFixed(1);
 
             if (!markers[id]) {
-                markers[id] = L.marker([lat, lon], { icon: createIcon(color, heading) });
+                markers[id] = L.marker([lat, lon], { icon: createIcon(color, rumbo) });
                 markers[id].vesselType = type;
                 markers[id].bindTooltip(name, { permanent: true, direction: 'top', className: 'ship-label', offset: [0, -10] });
                 
@@ -539,7 +559,7 @@
                 }
             } else {
                 markers[id].setLatLng([lat, lon]);
-                markers[id].setIcon(createIcon(color, heading));
+                markers[id].setIcon(createIcon(color, rumbo));
             }
 
             if(type === 'ais') {
@@ -549,7 +569,7 @@
             markers[id].bindPopup(`
                 <div style="background:#14191e; color:white; font-size:11px;">
                     <b>${name}</b><br>
-                    SOG: ${data.sog || 0} kn | COG: ${heading}°<br>
+                    VEL: ${vel} kn | RUMBO: ${rumbo.toFixed(1)}°<br>
                     ${type === 'ais' ? `<small style="color:yellow">Vía: ${data.source_id}</small>` : ''}
                 </div>`);
 
@@ -623,8 +643,12 @@
         }
 
         supabaseClient.channel('vts-realtime')
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nmea_logs' }, p => updateMarker(p.new, 'propio', false))
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'ais_live' }, p => updateMarker(p.new || p.old, 'ais', false))
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'nmea_logs' }, p => {
+                if (p.new) updateMarker(p.new, 'propio', false);
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'ais_live' }, p => {
+                if (p.new || p.old) updateMarker(p.new || p.old, 'ais', false);
+            })
             .subscribe();
 
         setInterval(() => {
