@@ -38,7 +38,7 @@
             display: none;
             position: absolute; top: 15px; left: 70px; z-index: 1000;
             background: rgba(20, 25, 30, 0.95); padding: 14px; border-radius: 4px;
-            width: 255px; border-top: 3px solid #ff3b30; color: var(--tz-text);
+            width: 265px; border-top: 3px solid #ff3b30; color: var(--tz-text);
             backdrop-filter: blur(6px); box-shadow: 0 4px 15px rgba(0,0,0,0.6);
         }
 
@@ -185,6 +185,10 @@
                 <td class="info-val" style="color: #ff6b35;" id="tel-trip-hour">0.00 NM</td>
             </tr>
             <tr>
+                <td class="info-label">T. RECORRIDO DÍA:</td>
+                <td class="info-val" style="color: #2ecc71;" id="tel-move-time">0h 00m</td>
+            </tr>
+            <tr>
                 <td class="info-label">TIEMPO PARADA:</td>
                 <td class="info-val" style="color: #e67e22;" id="tel-stop-time">0h 00m</td>
             </tr>
@@ -250,16 +254,17 @@
         const markers = {};
         const vesselCurrentData = {};
         const tracks = {};
-        const trackHistory = {}; // Puntos en movimiento (>= 0.5 kn) para Trip Día y Trip Última Hora
-        const dailyLogs = {};    // Todos los registros del día (en movimiento o parados) para Tiempo en Parada
+        const supabaseDailyRecords = {}; // Almacena todos los registros reales del día desde Supabase por embarcación
         let currentFocus = "all";
         let isRulerActive = false;
         let showTracks = true;
         let showSeaMarks = true;
         let currentDayString = getLocalDayString();
 
-        // Velocidad < 0.5 kn se considera PARADO (no suma avance ni millas; suma tiempo en parada)
+        // Velocidad < 0.5 kn = PARADO | Velocidad >= 0.5 kn = EN MOVIMIENTO
         const STOP_SPEED_THRESHOLD = 0.5;
+        // Hueco máximo entre dos filas consecutivas de Supabase (10 min) para considerar continuidad de reporte
+        const MAX_VALID_GAP_MS = 10 * 60 * 1000;
 
         function getLocalDayString() {
             const now = new Date();
@@ -279,6 +284,7 @@
             return true;
         }
 
+        // Distancia geodésica exacta entre dos puntos (Haversine en Millas Náuticas)
         function calcDistanceNM(lat1, lon1, lat2, lon2) {
             const R_NM = 3440.065;
             const toRad = deg => deg * Math.PI / 180;
@@ -291,50 +297,59 @@
             return R_NM * c;
         }
 
-        // Calcula Trip Total del Día y Trip de la Última Hora
-        function getVesselTrips(id) {
-            const pts = trackHistory[id] || [];
-            if (pts.length === 0) return { dayNM: 0, hourNM: 0 };
-
-            const oneHourAgoMs = Date.now() - (60 * 60 * 1000);
-            let dayNM = 0;
-            let hourNM = 0;
-
-            for (let i = 0; i < pts.length; i++) {
-                dayNM += pts[i].segDistNM;
-                if (pts[i].timeMs >= oneHourAgoMs) {
-                    hourNM += pts[i].segDistNM;
-                }
-            }
-            return { dayNM, hourNM };
-        }
-
-        // Calcula el tiempo total en parada del día (velocidad < 0.5 kn)
-        function getVesselStopTimeFormatted(id) {
-            const logs = dailyLogs[id] || [];
-            if (logs.length === 0) return '0h 00m';
-
-            let stopMs = 0;
-            for (let i = 0; i < logs.length - 1; i++) {
-                if (logs[i].speedKn < STOP_SPEED_THRESHOLD) {
-                    const diff = logs[i + 1].timeMs - logs[i].timeMs;
-                    if (diff > 0) stopMs += diff;
-                }
-            }
-
-            // Si el último reporte recibido del día sigue con velocidad < 0.5 kn, sumar el tiempo transcurrido hasta ahora
-            const lastLog = logs[logs.length - 1];
-            if (lastLog && lastLog.speedKn < STOP_SPEED_THRESHOLD) {
-                const nowMs = Date.now();
-                if (nowMs > lastLog.timeMs) {
-                    stopMs += (nowMs - lastLog.timeMs);
-                }
-            }
-
-            const totalMinutes = Math.floor(stopMs / 60000);
+        function formatDuration(ms) {
+            const totalMinutes = Math.floor(ms / 60000);
             const hours = Math.floor(totalMinutes / 60);
             const mins = totalMinutes % 60;
             return `${hours}h ${String(mins).padStart(2, '0')}m`;
+        }
+
+        /**
+         * Calcula todas las métricas del día directamente desde los registros reales de Supabase:
+         * - tripDayNM: Distancia total navegada en movimiento (velocidad >= 0.5 kn)
+         * - tripHourNM: Distancia navegada en movimiento en los últimos 60 minutos
+         * - moveMs: Tiempo total en movimiento (velocidad >= 0.5 kn)
+         * - stopMs: Tiempo total en parada (velocidad < 0.5 kn)
+         */
+        function computeSupabaseMetrics(id) {
+            const records = supabaseDailyRecords[id] || [];
+            if (records.length < 2) {
+                return { tripDayNM: 0, tripHourNM: 0, moveMs: 0, stopMs: 0 };
+            }
+
+            const oneHourAgoMs = Date.now() - (60 * 60 * 1000);
+            let tripDayNM = 0;
+            let tripHourNM = 0;
+            let moveMs = 0;
+            let stopMs = 0;
+
+            for (let i = 0; i < records.length - 1; i++) {
+                const curr = records[i];
+                const next = records[i + 1];
+                const dt = next.timeMs - curr.timeMs;
+
+                // Solo procesar intervalos cronológicos reales y continuos (sin cortes de transmisión > 10 min)
+                if (dt <= 0 || dt > MAX_VALID_GAP_MS) continue;
+
+                // Filtro anti-saltos GPS corruptos (> 0.5 grados en un intervalo)
+                if (Math.abs(next.lat - curr.lat) > 0.5 || Math.abs(next.lon - curr.lon) > 0.5) continue;
+
+                const segDistNM = calcDistanceNM(curr.lat, curr.lon, next.lat, next.lon);
+
+                // Evaluar si el barco estuvo en movimiento o parado según su velocidad en Supabase
+                if (curr.speedKn >= STOP_SPEED_THRESHOLD) {
+                    moveMs += dt;
+                    tripDayNM += segDistNM;
+                    if (next.timeMs >= oneHourAgoMs) {
+                        tripHourNM += segDistNM;
+                    }
+                } else {
+                    // Velocidad < 0.5 kn -> Parado: suma tiempo de parada y 0 millas de avance
+                    stopMs += dt;
+                }
+            }
+
+            return { tripDayNM, tripHourNM, moveMs, stopMs };
         }
 
         function formatNauticalCoord(val, isLat) {
@@ -374,8 +389,7 @@
             const pitch = data.pitch !== undefined && data.pitch !== null ? `${parseFloat(data.pitch).toFixed(1)}°` : '--';
             const roll = data.roll !== undefined && data.roll !== null ? `${parseFloat(data.roll).toFixed(1)}°` : '--';
 
-            const trips = getVesselTrips(currentFocus);
-            const stopTimeStr = getVesselStopTimeFormatted(currentFocus);
+            const metrics = computeSupabaseMetrics(currentFocus);
             const aisCount = Object.values(markers).filter(m => m.vesselType === 'ais' && m.sentBy === currentFocus).length;
 
             let timeStr = '--';
@@ -391,9 +405,10 @@
             document.getElementById('tel-sog').innerText = velNum < STOP_SPEED_THRESHOLD ? `${vel} kn (PARADO)` : `${vel} kn`;
             document.getElementById('tel-rumbo').innerText = `${rumbo}°`;
             document.getElementById('tel-att').innerText = `${pitch} / ${roll}`;
-            document.getElementById('tel-trip-day').innerText = `${trips.dayNM.toFixed(2)} NM`;
-            document.getElementById('tel-trip-hour').innerText = `${trips.hourNM.toFixed(2)} NM`;
-            document.getElementById('tel-stop-time').innerText = stopTimeStr;
+            document.getElementById('tel-trip-day').innerText = `${metrics.tripDayNM.toFixed(2)} NM`;
+            document.getElementById('tel-trip-hour').innerText = `${metrics.tripHourNM.toFixed(2)} NM`;
+            document.getElementById('tel-move-time').innerText = formatDuration(metrics.moveMs);
+            document.getElementById('tel-stop-time').innerText = formatDuration(metrics.stopMs);
             document.getElementById('tel-ais-count').innerText = aisCount;
             document.getElementById('tel-time').innerText = timeStr;
 
@@ -448,19 +463,19 @@
             updateExportTargetLabel();
         }
 
-        async function fetchFilteredRecords(tableName, dateColumn, sinceISO, filterColumn, filterValue, statusCallback) {
+        async function fetchFilteredRecords(tableName, dateColumn, sinceISO, filterColumn, filterValue, statusCallback, ascending = false) {
             let allRows = [];
             let from = 0;
             const pageSize = 1000;
             let hasMore = true;
 
             while (hasMore) {
-                statusCallback(`Descargando ${tableName}: ${allRows.length} filas...`);
+                if (statusCallback) statusCallback(`Descargando ${tableName}: ${allRows.length} filas...`);
                 let query = supabaseClient
                     .from(tableName)
                     .select('*')
                     .gte(dateColumn, sinceISO)
-                    .order(dateColumn, { ascending: false })
+                    .order(dateColumn, { ascending })
                     .range(from, from + pageSize - 1);
 
                 if (filterValue && filterValue !== 'all') {
@@ -545,8 +560,8 @@
             });
         }
 
-        // Registra el historial del día para tiempo en parada (< 0.5 kn) y traza el track solo si >= 0.5 kn
-        function processDailyActivity(id, lat, lon, dateEvent, speedKn) {
+        // Almacena cada registro real del día de Supabase y dibuja el track en movimiento (>= 0.5 kn)
+        function registerSupabaseRecord(id, lat, lon, dateEvent, speedKn) {
             if (!isValidCoordinate(lat, lon)) return;
 
             const eventTimeMs = dateEvent ? new Date(dateEvent).getTime() : Date.now();
@@ -554,44 +569,39 @@
             startOfToday.setHours(0, 0, 0, 0);
             if (eventTimeMs < startOfToday.getTime()) return;
 
-            // 1. Registrar evento en cronología diaria para el cálculo de Tiempo en Parada (< 0.5 kn)
-            if (!dailyLogs[id]) dailyLogs[id] = [];
-            const dLogs = dailyLogs[id];
-            const lastLog = dLogs[dLogs.length - 1];
-            if (!lastLog || eventTimeMs > lastLog.timeMs) {
-                dLogs.push({ timeMs: eventTimeMs, speedKn });
+            if (!supabaseDailyRecords[id]) {
+                supabaseDailyRecords[id] = [];
             }
 
-            // 2. Si velocidad < 0.5 kn está PARADO: no suma avance ni millas al track
-            if (speedKn < STOP_SPEED_THRESHOLD) return;
+            const records = supabaseDailyRecords[id];
+            const lastRec = records[records.length - 1];
 
-            if (!tracks[id]) {
-                tracks[id] = L.polyline([], {
-                    color: '#ff4500',
-                    weight: 2.5,
-                    opacity: 0.9,
-                    dashArray: '4, 4'
-                });
+            // Evitar duplicados exactos de timestamp
+            if (lastRec && lastRec.timeMs === eventTimeMs) return;
+
+            records.push({ lat, lon, timeMs: eventTimeMs, speedKn });
+
+            // Dibujar polilínea en el mapa solo cuando hay movimiento real (velocidad >= 0.5 kn)
+            if (speedKn >= STOP_SPEED_THRESHOLD) {
+                if (!tracks[id]) {
+                    tracks[id] = L.polyline([], {
+                        color: '#ff4500',
+                        weight: 2.5,
+                        opacity: 0.9,
+                        dashArray: '4, 4'
+                    });
+                }
+
+                const latlngs = tracks[id].getLatLngs();
+                const lastPt = latlngs[latlngs.length - 1];
+
+                if (!lastPt || (Math.abs(lat - lastPt.lat) <= 0.5 && Math.abs(lon - lastPt.lng) <= 0.5)) {
+                    if (!lastPt || lastPt.lat !== lat || lastPt.lng !== lon) {
+                        tracks[id].addLatLng([lat, lon]);
+                    }
+                }
+                applyTrackVisibility(id);
             }
-
-            if (!trackHistory[id]) {
-                trackHistory[id] = [];
-            }
-
-            const history = trackHistory[id];
-            const lastEntry = history[history.length - 1];
-            let segDistNM = 0;
-
-            if (lastEntry) {
-                if (lastEntry.lat === lat && lastEntry.lon === lon) return;
-                if (Math.abs(lat - lastEntry.lat) > 0.5 || Math.abs(lon - lastEntry.lon) > 0.5) return;
-
-                segDistNM = calcDistanceNM(lastEntry.lat, lastEntry.lon, lat, lon);
-            }
-
-            history.push({ lat, lon, timeMs: eventTimeMs, segDistNM });
-            tracks[id].addLatLng([lat, lon]);
-            applyTrackVisibility(id);
         }
 
         function clearAllTracks() {
@@ -599,8 +609,7 @@
                 map.removeLayer(tracks[id]);
                 delete tracks[id];
             });
-            Object.keys(trackHistory).forEach(id => delete trackHistory[id]);
-            Object.keys(dailyLogs).forEach(id => delete dailyLogs[id]);
+            Object.keys(supabaseDailyRecords).forEach(id => delete supabaseDailyRecords[id]);
         }
 
         function applyTrackVisibility(targetId) {
@@ -639,7 +648,7 @@
             const rumbo = getRumbo(data);
 
             if (type === 'propio') {
-                processDailyActivity(id, lat, lon, data.date_event, speedKn);
+                registerSupabaseRecord(id, lat, lon, data.date_event, speedKn);
             }
 
             const name = (data.ship_name || data.ship_id || id).toString().toUpperCase();
@@ -703,12 +712,8 @@
             document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
             const startOfToday = getStartOfTodayISO();
 
-            const { data: nmeaToday } = await supabaseClient
-                .from('nmea_logs')
-                .select('*')
-                .gte('date_event', startOfToday)
-                .order('date_event', { ascending: true })
-                .limit(5000);
+            // Descargar TODOS los registros del día de Supabase ordenados cronológicamente (paginado sin tope de 1000)
+            const nmeaToday = await fetchFilteredRecords('nmea_logs', 'date_event', startOfToday, null, 'all', null, true);
 
             const { data: nmeaRecent } = await supabaseClient
                 .from('nmea_logs')
@@ -726,7 +731,7 @@
                 nmeaRecent.reverse().forEach(x => updateMarker(x, 'propio', true));
             }
 
-            if (nmeaToday) {
+            if (nmeaToday && nmeaToday.length > 0) {
                 nmeaToday.forEach(x => updateMarker(x, 'propio', true));
             }
 
@@ -740,7 +745,7 @@
         }
 
         supabaseClient.channel('vts-realtime')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'nmea_logs' }, p => {
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nmea_logs' }, p => {
                 if (p.new) updateMarker(p.new, 'propio', false);
             })
             .on('postgres_changes', { event: '*', schema: 'public', table: 'ais_live' }, p => {
@@ -748,7 +753,6 @@
             })
             .subscribe();
 
-        // Actualizar tiempo en parada, ventana de última hora y cambio de día cada minuto
         setInterval(() => {
             const todayStr = getLocalDayString();
             if (todayStr !== currentDayString) {
