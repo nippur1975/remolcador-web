@@ -254,16 +254,14 @@
         const markers = {};
         const vesselCurrentData = {};
         const tracks = {};
-        const supabaseDailyRecords = {}; // Almacena todos los registros reales del día desde Supabase por embarcación
+        const supabaseDailyRecords = {};
         let currentFocus = "all";
         let isRulerActive = false;
         let showTracks = true;
         let showSeaMarks = true;
         let currentDayString = getLocalDayString();
 
-        // Velocidad < 0.5 kn = PARADO | Velocidad >= 0.5 kn = EN MOVIMIENTO
         const STOP_SPEED_THRESHOLD = 0.5;
-        // Hueco máximo entre dos filas consecutivas de Supabase (10 min) para considerar continuidad de reporte
         const MAX_VALID_GAP_MS = 10 * 60 * 1000;
 
         function getLocalDayString() {
@@ -284,7 +282,6 @@
             return true;
         }
 
-        // Distancia geodésica exacta entre dos puntos (Haversine en Millas Náuticas)
         function calcDistanceNM(lat1, lon1, lat2, lon2) {
             const R_NM = 3440.065;
             const toRad = deg => deg * Math.PI / 180;
@@ -304,13 +301,6 @@
             return `${hours}h ${String(mins).padStart(2, '0')}m`;
         }
 
-        /**
-         * Calcula todas las métricas del día directamente desde los registros reales de Supabase:
-         * - tripDayNM: Distancia total navegada en movimiento (velocidad >= 0.5 kn)
-         * - tripHourNM: Distancia navegada en movimiento en los últimos 60 minutos
-         * - moveMs: Tiempo total en movimiento (velocidad >= 0.5 kn)
-         * - stopMs: Tiempo total en parada (velocidad < 0.5 kn)
-         */
         function computeSupabaseMetrics(id) {
             const records = supabaseDailyRecords[id] || [];
             if (records.length < 2) {
@@ -328,15 +318,11 @@
                 const next = records[i + 1];
                 const dt = next.timeMs - curr.timeMs;
 
-                // Solo procesar intervalos cronológicos reales y continuos (sin cortes de transmisión > 10 min)
                 if (dt <= 0 || dt > MAX_VALID_GAP_MS) continue;
-
-                // Filtro anti-saltos GPS corruptos (> 0.5 grados en un intervalo)
                 if (Math.abs(next.lat - curr.lat) > 0.5 || Math.abs(next.lon - curr.lon) > 0.5) continue;
 
                 const segDistNM = calcDistanceNM(curr.lat, curr.lon, next.lat, next.lon);
 
-                // Evaluar si el barco estuvo en movimiento o parado según su velocidad en Supabase
                 if (curr.speedKn >= STOP_SPEED_THRESHOLD) {
                     moveMs += dt;
                     tripDayNM += segDistNM;
@@ -344,7 +330,6 @@
                         tripHourNM += segDistNM;
                     }
                 } else {
-                    // Velocidad < 0.5 kn -> Parado: suma tiempo de parada y 0 millas de avance
                     stopMs += dt;
                 }
             }
@@ -500,6 +485,52 @@
             return allRows;
         }
 
+        // Calcula y añade las columnas distancia_tramo_nm y distancia_acumulada_nm por cada embarcación
+        function enrichNmeaRowsWithDistance(rows) {
+            if (!rows || rows.length === 0) return [];
+
+            // Ordenar cronológicamente ascendente para calcular tramo a tramo
+            const sorted = [...rows].sort((a, b) => new Date(a.date_event) - new Date(b.date_event));
+            const lastByVessel = {};
+            const accByVessel = {};
+
+            const enriched = sorted.map(row => {
+                const id = row.ship_id || row.mmsi || 'DEFAULT';
+                const lat = parseFloat(row.lat);
+                const lon = parseFloat(row.lon);
+                const timeMs = new Date(row.date_event).getTime();
+                const speedKn = getVelocidad(row);
+
+                if (accByVessel[id] === undefined) accByVessel[id] = 0;
+                let segDistNM = 0;
+
+                const prev = lastByVessel[id];
+                if (prev && isValidCoordinate(lat, lon) && isValidCoordinate(prev.lat, prev.lon)) {
+                    const dt = timeMs - prev.timeMs;
+                    const validGap = dt > 0 && dt <= MAX_VALID_GAP_MS;
+                    const noGpsJump = Math.abs(lat - prev.lat) <= 0.5 && Math.abs(lon - prev.lon) <= 0.5;
+
+                    if (validGap && noGpsJump && prev.speedKn >= STOP_SPEED_THRESHOLD) {
+                        segDistNM = calcDistanceNM(prev.lat, prev.lon, lat, lon);
+                        accByVessel[id] += segDistNM;
+                    }
+                }
+
+                if (isValidCoordinate(lat, lon)) {
+                    lastByVessel[id] = { lat, lon, timeMs, speedKn };
+                }
+
+                return {
+                    ...row,
+                    distancia_tramo_nm: Number(segDistNM.toFixed(4)),
+                    distancia_acumulada_nm: Number(accByVessel[id].toFixed(3))
+                };
+            });
+
+            // Devolver en orden descendente (más reciente arriba, igual que la consulta original)
+            return enriched.reverse();
+        }
+
         async function exportToExcel(days) {
             const statusEl = document.getElementById('exportStatus');
             const buttons = document.querySelectorAll('.export-option-btn');
@@ -525,6 +556,9 @@
                     });
                 }
 
+                statusEl.innerText = 'Calculando distancias recorridas...';
+                const enrichedNmeaRows = enrichNmeaRowsWithDistance(nmeaRows);
+
                 const aisRows = await fetchFilteredRecords('ais_live', 'last_seen', sinceISO, 'source_id', currentFocus, (msg) => {
                     statusEl.innerText = msg;
                 });
@@ -533,7 +567,7 @@
 
                 const wb = XLSX.utils.book_new();
 
-                const wsNmea = XLSX.utils.json_to_sheet(nmeaRows.length > 0 ? nmeaRows : [{ Mensaje: 'Sin registros en este periodo' }]);
+                const wsNmea = XLSX.utils.json_to_sheet(enrichedNmeaRows.length > 0 ? enrichedNmeaRows : [{ Mensaje: 'Sin registros en este periodo' }]);
                 XLSX.utils.book_append_sheet(wb, wsNmea, 'Remolcadores_Propios');
 
                 const wsAis = XLSX.utils.json_to_sheet(aisRows.length > 0 ? aisRows : [{ Mensaje: 'Sin registros AIS en este periodo' }]);
@@ -543,7 +577,7 @@
                 const fileName = `Reporte_${selectedName}_${labelPeriodo}_${getLocalDayString()}.xlsx`;
 
                 XLSX.writeFile(wb, fileName);
-                statusEl.innerText = `✅ Listo (${nmeaRows.length} propios, ${aisRows.length} AIS)`;
+                statusEl.innerText = `✅ Listo (${enrichedNmeaRows.length} propios, ${aisRows.length} AIS)`;
             } catch (err) {
                 console.error(err);
                 statusEl.innerText = '❌ Error al generar el archivo.';
@@ -560,7 +594,6 @@
             });
         }
 
-        // Almacena cada registro real del día de Supabase y dibuja el track en movimiento (>= 0.5 kn)
         function registerSupabaseRecord(id, lat, lon, dateEvent, speedKn) {
             if (!isValidCoordinate(lat, lon)) return;
 
@@ -576,12 +609,10 @@
             const records = supabaseDailyRecords[id];
             const lastRec = records[records.length - 1];
 
-            // Evitar duplicados exactos de timestamp
             if (lastRec && lastRec.timeMs === eventTimeMs) return;
 
             records.push({ lat, lon, timeMs: eventTimeMs, speedKn });
 
-            // Dibujar polilínea en el mapa solo cuando hay movimiento real (velocidad >= 0.5 kn)
             if (speedKn >= STOP_SPEED_THRESHOLD) {
                 if (!tracks[id]) {
                     tracks[id] = L.polyline([], {
@@ -712,7 +743,6 @@
             document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
             const startOfToday = getStartOfTodayISO();
 
-            // Descargar TODOS los registros del día de Supabase ordenados cronológicamente (paginado sin tope de 1000)
             const nmeaToday = await fetchFilteredRecords('nmea_logs', 'date_event', startOfToday, null, 'all', null, true);
 
             const { data: nmeaRecent } = await supabaseClient
