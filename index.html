@@ -41,6 +41,41 @@
             backdrop-filter: blur(5px); box-shadow: 0 4px 15px rgba(0,0,0,0.5);
         }
 
+        /* Modal Descarga Excel */
+        .export-modal {
+            display: none;
+            position: absolute; left: 70px; bottom: 15px; z-index: 1001;
+            background: rgba(20, 25, 30, 0.97); padding: 15px; border-radius: 4px;
+            width: 255px; border-left: 3px solid #2ecc71; color: var(--tz-text);
+            backdrop-filter: blur(6px); box-shadow: 0 6px 20px rgba(0,0,0,0.7);
+        }
+
+        .export-title {
+            font-weight: bold; font-size: 12px; color: #2ecc71; margin-bottom: 4px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .export-target {
+            font-size: 10px; color: var(--tz-accent); margin-bottom: 10px;
+            font-weight: bold; border-bottom: 1px solid #2c3e50; padding-bottom: 6px;
+        }
+
+        .export-option-btn {
+            width: 100%; background: #1c252e; color: white;
+            border: 1px solid var(--tz-border); padding: 8px 10px;
+            margin-bottom: 6px; border-radius: 3px; font-weight: bold;
+            font-size: 11px; cursor: pointer; text-align: left;
+            display: flex; justify-content: space-between; transition: 0.2s;
+        }
+
+        .export-option-btn:hover {
+            border-color: #2ecc71; background: #243342; color: #2ecc71;
+        }
+
+        .export-option-btn:disabled {
+            opacity: 0.5; cursor: not-allowed;
+        }
+
         .ship-label {
             background: none !important; border: none !important;
             color: #ffffff; font-weight: bold; font-size: 10px;
@@ -65,10 +100,33 @@
         <button class="tz-btn active" id="btn-dark" onclick="changeLayer('dark')">DRK</button>
         <button class="tz-btn" id="btn-osm" onclick="changeLayer('osm')">STD</button>
         <button class="tz-btn" id="btn-sat" onclick="changeLayer('sat')">SAT</button>
+        <button class="tz-btn active" id="btn-sea" onclick="toggleSeaMarks()" title="Boyas y Señales Náuticas">SEA</button>
         <div style="height: 10px; border-bottom: 1px solid var(--tz-border); margin-bottom: 5px;"></div>
         <button class="tz-btn" onclick="map.zoomIn()">+</button>
         <button class="tz-btn" onclick="map.zoomOut()">-</button>
         <button class="tz-btn" id="btn-ruler" onclick="toggleRuler()">📏</button>
+        <button class="tz-btn active" id="btn-tracks" onclick="toggleTracks()" title="Mostrar/Ocultar Tracks">TRK</button>
+        <div style="height: 10px; border-bottom: 1px solid var(--tz-border); margin-bottom: 5px;"></div>
+        <button class="tz-btn" id="btn-export" onclick="toggleExportMenu()" title="Descargar Datos en Excel" style="color: #2ecc71; border-color: #2ecc71;">XLS</button>
+    </div>
+
+    <!-- Menú Flotante de Exportación Excel -->
+    <div class="export-modal" id="exportModal">
+        <div class="export-title">
+            <span>DESCARGAR DATOS (EXCEL)</span>
+            <span style="cursor:pointer; color:#aaa;" onclick="toggleExportMenu()">✕</span>
+        </div>
+        <div class="export-target" id="exportTargetLabel">OBJETIVO: TODA LA FLOTA</div>
+        <button class="export-option-btn" onclick="exportToExcel(1)">
+            <span>📅 ÚLTIMO DÍA (24h)</span><span>.XLSX</span>
+        </button>
+        <button class="export-option-btn" onclick="exportToExcel(7)">
+            <span>📅 ÚLTIMA SEMANA (7d)</span><span>.XLSX</span>
+        </button>
+        <button class="export-option-btn" onclick="exportToExcel(30)">
+            <span>📅 ÚLTIMO MES (30d)</span><span>.XLSX</span>
+        </button>
+        <div id="exportStatus" style="font-size: 10px; color: #00e5ff; margin-top: 6px; min-height: 14px;"></div>
     </div>
 
     <div class="selector-panel">
@@ -77,6 +135,7 @@
             <option value="all">-- VISTA GENERAL --</option>
         </select>
         <div id="stats" style="font-size:10px; opacity: 0.8;">Sincronizando...</div>
+        <div id="trackDate" style="font-size:10px; color: var(--tz-accent); margin-top: 4px;"></div>
     </div>
 
     <div id="map"></div>
@@ -84,35 +143,189 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://ppete2.github.io/Leaflet.PolylineMeasure/Leaflet.PolylineMeasure.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
     <script>
         const SUPABASE_URL = 'https://lnxziegzyilfnibmfrtz.supabase.co'; 
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxueHppZWd6eWlsZm5pYm1mcnR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwMjI1OTQsImV4cCI6MjA4NDU5ODU5NH0.ltom27lQCmTyI-3NfPW6tMWpEMOL6fXh2dc8ksx0DsQ';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        const layerDark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png');
-        const layerOSM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
-        const layerSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');
+        const layerDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 });
+        const layerOSM = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 20 });
+        const layerSat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 });
+        const layerSeaMarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18 });
 
-        const map = L.map('map', { zoomControl: false, attributionControl: false, layers: [layerDark] }).setView([-12.05, -77.15], 13);
+        const map = L.map('map', { zoomControl: false, attributionControl: false, layers: [layerDark, layerSeaMarks] }).setView([-12.05, -77.15], 13);
         const rulerControl = L.control.polylineMeasure({ position: 'topleft', unit: 'nauticalmiles' }).addTo(map);
 
         const markers = {};
+        const tracks = {};
         let currentFocus = "all";
         let isRulerActive = false;
+        let showTracks = true;
+        let showSeaMarks = true;
+        let currentDayString = getLocalDayString();
+
+        function getLocalDayString() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getStartOfTodayISO() {
+            const start = new Date();
+            start.setHours(0, 0, 0, 0);
+            return start.toISOString();
+        }
+
+        function isValidCoordinate(lat, lon) {
+            if (isNaN(lat) || isNaN(lon)) return false;
+            if (Math.abs(lat) < 0.1 || Math.abs(lon) < 0.1) return false;
+            if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+            return true;
+        }
 
         function changeLayer(type) {
             map.removeLayer(layerDark); map.removeLayer(layerOSM); map.removeLayer(layerSat);
-            document.querySelectorAll('.tz-btn').forEach(b => b.classList.remove('active'));
+            ['btn-dark', 'btn-osm', 'btn-sat'].forEach(id => document.getElementById(id).classList.remove('active'));
             if(type === 'osm') { map.addLayer(layerOSM); document.getElementById('btn-osm').classList.add('active'); }
             else if(type === 'sat') { map.addLayer(layerSat); document.getElementById('btn-sat').classList.add('active'); }
             else { map.addLayer(layerDark); document.getElementById('btn-dark').classList.add('active'); }
+            
+            if (showSeaMarks) layerSeaMarks.bringToFront();
+        }
+
+        function toggleSeaMarks() {
+            showSeaMarks = !showSeaMarks;
+            document.getElementById('btn-sea').classList.toggle('active', showSeaMarks);
+            if (showSeaMarks) {
+                layerSeaMarks.addTo(map);
+                layerSeaMarks.bringToFront();
+            } else {
+                map.removeLayer(layerSeaMarks);
+            }
         }
 
         function toggleRuler() {
             isRulerActive = !isRulerActive;
             document.querySelector('.polyline-measure-unicode-icon').click();
             document.getElementById('btn-ruler').classList.toggle('active', isRulerActive);
+        }
+
+        function toggleTracks() {
+            showTracks = !showTracks;
+            document.getElementById('btn-tracks').classList.toggle('active', showTracks);
+            Object.keys(tracks).forEach(id => applyTrackVisibility(id));
+        }
+
+        function updateExportTargetLabel() {
+            const sel = document.getElementById('shipSelector');
+            const selectedName = sel.options[sel.selectedIndex]?.text || 'TODA LA FLOTA';
+            const label = currentFocus === 'all' ? 'TODA LA FLOTA' : selectedName;
+            document.getElementById('exportTargetLabel').innerText = `OBJETIVO: ${label}`;
+        }
+
+        function toggleExportMenu() {
+            const modal = document.getElementById('exportModal');
+            const isVisible = modal.style.display === 'block';
+            modal.style.display = isVisible ? 'none' : 'block';
+            document.getElementById('exportStatus').innerText = '';
+            updateExportTargetLabel();
+        }
+
+        // Descarga paginada filtrando por el remolcador seleccionado (o toda la flota si está en "all")
+        async function fetchFilteredRecords(tableName, dateColumn, sinceISO, filterColumn, filterValue, statusCallback) {
+            let allRows = [];
+            let from = 0;
+            const pageSize = 1000;
+            let hasMore = true;
+
+            while (hasMore) {
+                statusCallback(`Descargando ${tableName}: ${allRows.length} filas...`);
+                let query = supabaseClient
+                    .from(tableName)
+                    .select('*')
+                    .gte(dateColumn, sinceISO)
+                    .order(dateColumn, { ascending: false })
+                    .range(from, from + pageSize - 1);
+
+                // Aplicar filtro si hay un remolcador específico seleccionado
+                if (filterValue && filterValue !== 'all') {
+                    query = query.eq(filterColumn, filterValue);
+                }
+
+                const { data, error } = await query;
+
+                if (error) {
+                    console.error(`Error descargando ${tableName}:`, error);
+                    break;
+                }
+
+                if (data && data.length > 0) {
+                    allRows = allRows.concat(data);
+                    from += pageSize;
+                    if (data.length < pageSize) hasMore = false;
+                } else {
+                    hasMore = false;
+                }
+            }
+            return allRows;
+        }
+
+        async function exportToExcel(days) {
+            const statusEl = document.getElementById('exportStatus');
+            const buttons = document.querySelectorAll('.export-option-btn');
+            buttons.forEach(b => b.disabled = true);
+
+            try {
+                const sinceDate = new Date();
+                sinceDate.setDate(sinceDate.getDate() - days);
+                const sinceISO = sinceDate.toISOString();
+
+                const sel = document.getElementById('shipSelector');
+                const selectedName = currentFocus === 'all' 
+                    ? 'TODA_LA_FLOTA' 
+                    : (sel.options[sel.selectedIndex]?.text || currentFocus).replace(/\s+/g, '_');
+
+                // 1. Descargar registros del remolcador seleccionado (columna ship_id)
+                let nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'ship_id', currentFocus, (msg) => {
+                    statusEl.innerText = msg;
+                });
+
+                // Respaldo por si el identificador en la tabla está guardado en la columna mmsi
+                if (nmeaRows.length === 0 && currentFocus !== 'all') {
+                    nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'mmsi', currentFocus, (msg) => {
+                        statusEl.innerText = msg;
+                    });
+                }
+
+                // 2. Descargar registros AIS reportados por ese remolcador (columna source_id)
+                const aisRows = await fetchFilteredRecords('ais_live', 'last_seen', sinceISO, 'source_id', currentFocus, (msg) => {
+                    statusEl.innerText = msg;
+                });
+
+                statusEl.innerText = 'Generando archivo Excel...';
+
+                const wb = XLSX.utils.book_new();
+
+                // Hoja 1: Remolcador(es) Propio(s)
+                const wsNmea = XLSX.utils.json_to_sheet(nmeaRows.length > 0 ? nmeaRows : [{ Mensaje: 'Sin registros en este periodo' }]);
+                XLSX.utils.book_append_sheet(wb, wsNmea, 'Remolcadores_Propios');
+
+                // Hoja 2: Tráfico AIS captado
+                const wsAis = XLSX.utils.json_to_sheet(aisRows.length > 0 ? aisRows : [{ Mensaje: 'Sin registros AIS en este periodo' }]);
+                XLSX.utils.book_append_sheet(wb, wsAis, 'AIS_Trafico');
+
+                const labelPeriodo = days === 1 ? '1_Dia' : (days === 7 ? '1_Semana' : '1_Mes');
+                const fileName = `Reporte_${selectedName}_${labelPeriodo}_${getLocalDayString()}.xlsx`;
+
+                XLSX.writeFile(wb, fileName);
+                statusEl.innerText = `✅ Listo (${nmeaRows.length} propios, ${aisRows.length} AIS)`;
+            } catch (err) {
+                console.error(err);
+                statusEl.innerText = '❌ Error al generar el archivo.';
+            } finally {
+                buttons.forEach(b => b.disabled = false);
+            }
         }
 
         function createIcon(color, rotation) {
@@ -123,12 +336,79 @@
             });
         }
 
-        function updateMarker(data, type) {
+        function appendToTrack(id, lat, lon, dateEvent) {
+            if (!isValidCoordinate(lat, lon)) return;
+
+            if (dateEvent) {
+                const eventDate = new Date(dateEvent);
+                const startOfToday = new Date();
+                startOfToday.setHours(0, 0, 0, 0);
+                if (eventDate < startOfToday) return;
+            }
+
+            if (!tracks[id]) {
+                tracks[id] = L.polyline([], {
+                    color: '#ff4500',
+                    weight: 2.5,
+                    opacity: 0.9,
+                    dashArray: '4, 4'
+                });
+            }
+
+            const latlngs = tracks[id].getLatLngs();
+            const lastPt = latlngs[latlngs.length - 1];
+
+            if (lastPt) {
+                if (lastPt.lat === lat && lastPt.lng === lon) return;
+                const deltaLat = Math.abs(lat - lastPt.lat);
+                const deltaLon = Math.abs(lon - lastPt.lng);
+                if (deltaLat > 0.5 || deltaLon > 0.5) return;
+            }
+
+            tracks[id].addLatLng([lat, lon]);
+            applyTrackVisibility(id);
+        }
+
+        function clearAllTracks() {
+            Object.keys(tracks).forEach(id => {
+                map.removeLayer(tracks[id]);
+                delete tracks[id];
+            });
+        }
+
+        function applyTrackVisibility(targetId) {
+            const track = tracks[targetId];
+            if (!track) return;
+
+            if (!showTracks) {
+                map.removeLayer(track);
+                return;
+            }
+
+            if (currentFocus === "all" || targetId === currentFocus) {
+                track.addTo(map);
+            } else {
+                map.removeLayer(track);
+            }
+        }
+
+        function updateMarker(data, type, isHistoryLoad = false) {
+            const todayStr = getLocalDayString();
+            if (todayStr !== currentDayString) {
+                currentDayString = todayStr;
+                clearAllTracks();
+                document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
+            }
+
             const id = data.mmsi || data.ship_id;
             if (!id) return;
 
             const lat = parseFloat(data.lat), lon = parseFloat(data.lon);
-            if (isNaN(lat) || isNaN(lon)) return;
+            if (!isValidCoordinate(lat, lon)) return;
+
+            if (type === 'propio') {
+                appendToTrack(id, lat, lon, data.date_event);
+            }
 
             const name = (data.ship_name || data.ship_id || id).toString().toUpperCase();
             const color = (type === 'propio') ? '#ff3b30' : '#007aff';
@@ -148,8 +428,6 @@
                 markers[id].setIcon(createIcon(color, heading));
             }
 
-            // --- LÓGICA DE VÍNCULO CON SOURCE_ID ---
-            // Guardamos quién reportó este AIS usando la columna source_id
             if(type === 'ais') {
                 markers[id].sentBy = data.source_id; 
             }
@@ -162,7 +440,7 @@
                 </div>`);
 
             applyVisibilityFilter(id);
-            if (currentFocus === id) map.panTo([lat, lon]);
+            if (!isHistoryLoad && currentFocus === id) map.panTo([lat, lon]);
         }
 
         function applyVisibilityFilter(targetId) {
@@ -172,11 +450,8 @@
             if (currentFocus === "all") {
                 marker.addTo(map);
             } else {
-                // El barco seleccionado es siempre visible
                 const isSelectedShip = (targetId === currentFocus);
-                // Si es AIS, solo se muestra si su source_id coincide con el barco seleccionado
                 const isAisFromSelected = (marker.vesselType === 'ais' && marker.sentBy === currentFocus);
-                // Otros barcos propios se mantienen visibles para contexto de flota
                 const isOtherPropio = (marker.vesselType === 'propio');
 
                 if (isSelectedShip || isAisFromSelected || isOtherPropio) {
@@ -188,24 +463,64 @@
         }
 
         async function sync() {
-            const { data: nmea } = await supabaseClient.from('nmea_logs').select('*').order('date_event', {ascending: false}).limit(50);
-            const { data: ais } = await supabaseClient.from('ais_live').select('*').order('last_seen', {ascending: false}).limit(200);
-            
-            if (nmea) nmea.forEach(x => updateMarker(x, 'propio'));
-            if (ais) ais.forEach(x => updateMarker(x, 'ais'));
-            
-            document.getElementById('stats').innerText = `FLOTA: ${nmea?.length || 0} | AIS TOTALES: ${ais?.length || 0}`;
+            currentDayString = getLocalDayString();
+            document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
+            const startOfToday = getStartOfTodayISO();
+
+            const { data: nmeaToday } = await supabaseClient
+                .from('nmea_logs')
+                .select('*')
+                .gte('date_event', startOfToday)
+                .order('date_event', { ascending: true })
+                .limit(5000);
+
+            const { data: nmeaRecent } = await supabaseClient
+                .from('nmea_logs')
+                .select('*')
+                .order('date_event', { ascending: false })
+                .limit(50);
+
+            const { data: ais } = await supabaseClient
+                .from('ais_live')
+                .select('*')
+                .order('last_seen', { ascending: false })
+                .limit(200);
+
+            if (nmeaRecent) {
+                nmeaRecent.reverse().forEach(x => updateMarker(x, 'propio', true));
+            }
+
+            if (nmeaToday) {
+                nmeaToday.forEach(x => updateMarker(x, 'propio', true));
+            }
+
+            if (ais) {
+                ais.forEach(x => updateMarker(x, 'ais', true));
+            }
+
+            const propCount = Object.values(markers).filter(m => m.vesselType === 'propio').length;
+            document.getElementById('stats').innerText = `FLOTA: ${propCount} | AIS TOTALES: ${ais?.length || 0}`;
         }
 
         supabaseClient.channel('vts-realtime')
-            .on('postgres_changes',{event:'*',schema:'public',table:'nmea_logs'}, p => updateMarker(p.new || p.old, 'propio'))
-            .on('postgres_changes',{event:'*',schema:'public',table:'ais_live'}, p => updateMarker(p.new || p.old, 'ais'))
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nmea_logs' }, p => updateMarker(p.new, 'propio', false))
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'ais_live' }, p => updateMarker(p.new || p.old, 'ais', false))
             .subscribe();
+
+        setInterval(() => {
+            const todayStr = getLocalDayString();
+            if (todayStr !== currentDayString) {
+                currentDayString = todayStr;
+                clearAllTracks();
+                document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
+            }
+        }, 60000);
 
         document.getElementById('shipSelector').onchange = (e) => {
             currentFocus = e.target.value;
-            // Al cambiar el barco, re-evaluamos la visibilidad de todos los marcadores
+            updateExportTargetLabel();
             Object.keys(markers).forEach(id => applyVisibilityFilter(id));
+            Object.keys(tracks).forEach(id => applyTrackVisibility(id));
             
             if (currentFocus !== "all" && markers[currentFocus]) {
                 map.flyTo(markers[currentFocus].getLatLng(), 14);
