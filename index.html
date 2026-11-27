@@ -33,7 +33,43 @@
         .tz-btn:hover { border-color: var(--tz-accent); background: #1c252e; }
         .tz-btn.active { color: var(--tz-accent); border-color: var(--tz-accent); box-shadow: 0 0 8px var(--tz-accent); }
 
-        /* Panel de Control */
+        /* Ventana Superior Izquierda: Telemetría Online del Barco Seleccionado */
+        .telemetry-panel {
+            display: none;
+            position: absolute; top: 15px; left: 70px; z-index: 1000;
+            background: rgba(20, 25, 30, 0.95); padding: 14px; border-radius: 4px;
+            width: 245px; border-top: 3px solid #ff3b30; color: var(--tz-text);
+            backdrop-filter: blur(6px); box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+
+        .telemetry-header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #2c3e50; padding-bottom: 6px; margin-bottom: 8px;
+        }
+
+        .telemetry-title {
+            font-weight: bold; font-size: 13px; color: #ff3b30; letter-spacing: 0.5px;
+        }
+
+        .live-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 9px; font-weight: bold; color: #2ecc71;
+            background: rgba(46, 204, 113, 0.15); border: 1px solid #2ecc71;
+            padding: 2px 6px; border-radius: 10px;
+        }
+
+        .live-dot {
+            width: 6px; height: 6px; background: #2ecc71; border-radius: 50%;
+            animation: pulseDot 1.5s infinite;
+        }
+
+        @keyframes pulseDot {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* Panel de Control Superior Derecho */
         .selector-panel {
             position: absolute; top: 15px; right: 15px; z-index: 1000;
             background: rgba(20, 25, 30, 0.95); padding: 15px; border-radius: 4px; 
@@ -88,8 +124,11 @@
             margin: 10px 0; border-radius: 3px; font-weight: bold; cursor: pointer;
         }
 
-        .vessel-info-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 5px; }
-        .vessel-info-table td { padding: 3px 0; border-bottom: 1px solid #2c3e50; }
+        .vessel-info-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        .vessel-info-table td { padding: 4px 0; border-bottom: 1px solid #2c3e50; }
+        .vessel-info-table tr:last-child td { border-bottom: none; }
+        .info-label { color: #95a5a6; font-weight: 600; }
+        .info-val { text-align: right; font-weight: bold; color: #ffffff; font-family: 'Consolas', monospace; }
 
         .leaflet-control-zoom, .leaflet-control-layers, .polyline-measure-unicode-icon { display: none !important; }
     </style>
@@ -108,6 +147,40 @@
         <button class="tz-btn active" id="btn-tracks" onclick="toggleTracks()" title="Mostrar/Ocultar Tracks">TRK</button>
         <div style="height: 10px; border-bottom: 1px solid var(--tz-border); margin-bottom: 5px;"></div>
         <button class="tz-btn" id="btn-export" onclick="toggleExportMenu()" title="Descargar Datos en Excel" style="color: #2ecc71; border-color: #2ecc71;">XLS</button>
+    </div>
+
+    <!-- Ventana Superior Izquierda: Datos Online del Barco Seleccionado -->
+    <div class="telemetry-panel" id="telemetryPanel">
+        <div class="telemetry-header">
+            <span class="telemetry-title" id="tel-name">--</span>
+            <span class="live-badge"><span class="live-dot"></span>ONLINE</span>
+        </div>
+        <table class="vessel-info-table">
+            <tr>
+                <td class="info-label">LATITUD:</td>
+                <td class="info-val" id="tel-lat">--</td>
+            </tr>
+            <tr>
+                <td class="info-label">LONGITUD:</td>
+                <td class="info-val" id="tel-lon">--</td>
+            </tr>
+            <tr>
+                <td class="info-label">VELOCIDAD (SOG):</td>
+                <td class="info-val" style="color: var(--tz-accent);" id="tel-sog">0.0 kn</td>
+            </tr>
+            <tr>
+                <td class="info-label">RUMBO (COG / HDG):</td>
+                <td class="info-val" id="tel-cog">0°</td>
+            </tr>
+            <tr>
+                <td class="info-label">AIS CAPTADOS:</td>
+                <td class="info-val" style="color: #f1c40f;" id="tel-ais-count">0</td>
+            </tr>
+            <tr>
+                <td class="info-label">ÚLTIMA SEÑAL:</td>
+                <td class="info-val" style="font-size: 10px;" id="tel-time">--</td>
+            </tr>
+        </table>
     </div>
 
     <!-- Menú Flotante de Exportación Excel -->
@@ -159,6 +232,7 @@
         const rulerControl = L.control.polylineMeasure({ position: 'topleft', unit: 'nauticalmiles' }).addTo(map);
 
         const markers = {};
+        const vesselLatestData = {};
         const tracks = {};
         let currentFocus = "all";
         let isRulerActive = false;
@@ -182,6 +256,51 @@
             if (Math.abs(lat) < 0.1 || Math.abs(lon) < 0.1) return false;
             if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
             return true;
+        }
+
+        // Formatea coordenadas decimales a formato náutico (Grados y Minutos decimales)
+        function formatNauticalCoord(val, isLat) {
+            const dir = isLat ? (val >= 0 ? 'N' : 'S') : (val >= 0 ? 'E' : 'W');
+            const abs = Math.abs(val);
+            const deg = Math.floor(abs);
+            const min = ((abs - deg) * 60).toFixed(3);
+            return `${String(deg).padStart(isLat ? 2 : 3, '0')}° ${min}' ${dir}`;
+        }
+
+        // Actualiza la ventana superior izquierda con los datos en vivo del barco seleccionado
+        function updateTelemetryPanel() {
+            const panel = document.getElementById('telemetryPanel');
+            if (currentFocus === 'all' || !vesselLatestData[currentFocus]) {
+                panel.style.display = 'none';
+                return;
+            }
+
+            const data = vesselLatestData[currentFocus];
+            const name = (data.ship_name || data.ship_id || currentFocus).toString().toUpperCase();
+            const lat = parseFloat(data.lat);
+            const lon = parseFloat(data.lon);
+            const sog = parseFloat(data.sog || 0).toFixed(1);
+            const cog = parseFloat(data.cog || 0).toFixed(0);
+            const hdg = data.heading !== undefined && data.heading !== null ? `${parseFloat(data.heading).toFixed(0)}°` : '--';
+
+            const aisCount = Object.values(markers).filter(m => m.vesselType === 'ais' && m.sentBy === currentFocus).length;
+
+            let timeStr = '--';
+            const rawDate = data.date_event || data.last_seen;
+            if (rawDate) {
+                const d = new Date(rawDate);
+                timeStr = `${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}`;
+            }
+
+            document.getElementById('tel-name').innerText = name;
+            document.getElementById('tel-lat').innerText = formatNauticalCoord(lat, true);
+            document.getElementById('tel-lon').innerText = formatNauticalCoord(lon, false);
+            document.getElementById('tel-sog').innerText = `${sog} kn`;
+            document.getElementById('tel-cog').innerText = `${cog}° / ${hdg}`;
+            document.getElementById('tel-ais-count').innerText = aisCount;
+            document.getElementById('tel-time').innerText = timeStr;
+
+            panel.style.display = 'block';
         }
 
         function changeLayer(type) {
@@ -232,7 +351,6 @@
             updateExportTargetLabel();
         }
 
-        // Descarga paginada filtrando por el remolcador seleccionado (o toda la flota si está en "all")
         async function fetchFilteredRecords(tableName, dateColumn, sinceISO, filterColumn, filterValue, statusCallback) {
             let allRows = [];
             let from = 0;
@@ -248,7 +366,6 @@
                     .order(dateColumn, { ascending: false })
                     .range(from, from + pageSize - 1);
 
-                // Aplicar filtro si hay un remolcador específico seleccionado
                 if (filterValue && filterValue !== 'all') {
                     query = query.eq(filterColumn, filterValue);
                 }
@@ -286,19 +403,16 @@
                     ? 'TODA_LA_FLOTA' 
                     : (sel.options[sel.selectedIndex]?.text || currentFocus).replace(/\s+/g, '_');
 
-                // 1. Descargar registros del remolcador seleccionado (columna ship_id)
                 let nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'ship_id', currentFocus, (msg) => {
                     statusEl.innerText = msg;
                 });
 
-                // Respaldo por si el identificador en la tabla está guardado en la columna mmsi
                 if (nmeaRows.length === 0 && currentFocus !== 'all') {
                     nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'mmsi', currentFocus, (msg) => {
                         statusEl.innerText = msg;
                     });
                 }
 
-                // 2. Descargar registros AIS reportados por ese remolcador (columna source_id)
                 const aisRows = await fetchFilteredRecords('ais_live', 'last_seen', sinceISO, 'source_id', currentFocus, (msg) => {
                     statusEl.innerText = msg;
                 });
@@ -307,11 +421,9 @@
 
                 const wb = XLSX.utils.book_new();
 
-                // Hoja 1: Remolcador(es) Propio(s)
                 const wsNmea = XLSX.utils.json_to_sheet(nmeaRows.length > 0 ? nmeaRows : [{ Mensaje: 'Sin registros en este periodo' }]);
                 XLSX.utils.book_append_sheet(wb, wsNmea, 'Remolcadores_Propios');
 
-                // Hoja 2: Tráfico AIS captado
                 const wsAis = XLSX.utils.json_to_sheet(aisRows.length > 0 ? aisRows : [{ Mensaje: 'Sin registros AIS en este periodo' }]);
                 XLSX.utils.book_append_sheet(wb, wsAis, 'AIS_Trafico');
 
@@ -406,6 +518,8 @@
             const lat = parseFloat(data.lat), lon = parseFloat(data.lon);
             if (!isValidCoordinate(lat, lon)) return;
 
+            vesselLatestData[id] = data;
+
             if (type === 'propio') {
                 appendToTrack(id, lat, lon, data.date_event);
             }
@@ -440,6 +554,11 @@
                 </div>`);
 
             applyVisibilityFilter(id);
+            
+            if (currentFocus !== 'all' && (id === currentFocus || data.source_id === currentFocus)) {
+                updateTelemetryPanel();
+            }
+
             if (!isHistoryLoad && currentFocus === id) map.panTo([lat, lon]);
         }
 
@@ -500,6 +619,7 @@
 
             const propCount = Object.values(markers).filter(m => m.vesselType === 'propio').length;
             document.getElementById('stats').innerText = `FLOTA: ${propCount} | AIS TOTALES: ${ais?.length || 0}`;
+            updateTelemetryPanel();
         }
 
         supabaseClient.channel('vts-realtime')
@@ -519,6 +639,7 @@
         document.getElementById('shipSelector').onchange = (e) => {
             currentFocus = e.target.value;
             updateExportTargetLabel();
+            updateTelemetryPanel();
             Object.keys(markers).forEach(id => applyVisibilityFilter(id));
             Object.keys(tracks).forEach(id => applyTrackVisibility(id));
             
