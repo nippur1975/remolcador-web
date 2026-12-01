@@ -282,17 +282,37 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxueHppZWd6eWlsZm5pYm1mcnR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwMjI1OTQsImV4cCI6MjA4NDU5ODU5NH0.ltom27lQCmTyI-3NfPW6tMWpEMOL6fXh2dc8ksx0DsQ';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        const layerDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 });
-        const layerOSM = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 20 });
-        const layerSat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 });
-        const layerSeaMarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18 });
+        // Capas configuradas con mayor nivel de zoom (hasta 22)
+        const layerDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+            maxNativeZoom: 16,
+            maxZoom: 22
+        });
+        const layerOSM = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            maxNativeZoom: 20,
+            maxZoom: 22
+        });
+        const layerSat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+            maxNativeZoom: 20,
+            maxZoom: 22
+        });
+        const layerSeaMarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', {
+            maxNativeZoom: 18,
+            maxZoom: 22
+        });
 
-        const map = L.map('map', { zoomControl: false, attributionControl: false, layers: [layerDark, layerSeaMarks] }).setView([-12.05, -77.15], 13);
+        const map = L.map('map', {
+            zoomControl: false,
+            attributionControl: false,
+            maxZoom: 22,
+            layers: [layerDark, layerSeaMarks]
+        }).setView([-12.05, -77.15], 14);
+
         const rulerControl = L.control.polylineMeasure({ position: 'topleft', unit: 'nauticalmiles' }).addTo(map);
 
         const markers = {};
         const vesselCurrentData = {};
-        const tracks = {};
+        const tracks = {};       // Polilínea visible del track
+        const trackHitZones = {}; // Polilínea invisible ancha para detección fluida del mouse
         const supabaseDailyRecords = {};
         let currentFocus = "all";
         let isRulerActive = false;
@@ -304,21 +324,20 @@
         function createTrackArrowIcon(rotation) {
             return L.divIcon({
                 className: 'track-arrow-icon',
-                html: `<div style="transform: rotate(${rotation}deg); width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;">
-                    <svg width="16" height="18" viewBox="0 0 16 18" style="filter: drop-shadow(0 0 3px #000);">
+                html: `<div style="transform: rotate(${rotation}deg); width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+                    <svg width="18" height="20" viewBox="0 0 16 18" style="filter: drop-shadow(0 0 3px #000);">
                         <polygon points="8,1 15,16 8,12 1,16" fill="#00e5ff" stroke="#ffffff" stroke-width="1.5"/>
                     </svg>
                 </div>`,
-                iconSize: [18, 18],
-                iconAnchor: [9, 9]
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
             });
         }
 
-        // Marcador en forma de triángulo/flecha que señala el punto y rumbo del track
         const trackHoverMarker = L.marker([0, 0], {
             icon: createTrackArrowIcon(0),
             interactive: false,
-            zIndexOffset: 900
+            zIndexOffset: 950
         });
 
         const STOP_SPEED_THRESHOLD = 0.5;
@@ -428,19 +447,22 @@
             const records = supabaseDailyRecords[id] || [];
             if (records.length === 0) return null;
 
-            let closestIdx = 0;
-            let minDistSq = Infinity;
+            const mousePt = map.latLngToContainerPoint(hoverLatLng);
+            let closestIdx = -1;
+            let minPixelDist = Infinity;
 
             for (let i = 0; i < records.length; i++) {
                 const r = records[i];
-                const dLat = r.lat - hoverLatLng.lat;
-                const dLon = r.lon - hoverLatLng.lng;
-                const distSq = (dLat * dLat) + (dLon * dLon);
-                if (distSq < minDistSq) {
-                    minDistSq = distSq;
+                if (r.speedKn < STOP_SPEED_THRESHOLD) continue;
+                const pt = map.latLngToContainerPoint([r.lat, r.lon]);
+                const dist = mousePt.distanceTo(pt);
+                if (dist < minPixelDist) {
+                    minPixelDist = dist;
                     closestIdx = i;
                 }
             }
+
+            if (closestIdx === -1) return null;
 
             // Calcular distancia acumulada del día hasta ese punto exacto
             let accNM = 0;
@@ -459,7 +481,8 @@
                 record: records[closestIdx],
                 index: closestIdx + 1,
                 total: records.length,
-                accNM
+                accNM,
+                pixelDist: minPixelDist
             };
         }
 
@@ -475,7 +498,6 @@
             const rumboNum = getRumbo(raw);
             const rumbo = rumboNum.toFixed(1);
 
-            // Colocar triángulo/flecha orientado al rumbo de ese punto
             trackHoverMarker.setLatLng([record.lat, record.lon]);
             trackHoverMarker.setIcon(createTrackArrowIcon(rumboNum));
             if (!map.hasLayer(trackHoverMarker)) {
@@ -498,7 +520,6 @@
             badge.style.borderColor = isTrackPanelPinned ? '#00e5ff' : '#ff6b35';
             badge.style.color = isTrackPanelPinned ? '#00e5ff' : '#ff6b35';
 
-            // Filas principales formateadas
             let rowsHtml = `
                 <tr><td class="info-label">FECHA / HORA:</td><td class="info-val" style="color:#00e5ff;">${escapeHtml(timeStr)}</td></tr>
                 <tr><td class="info-label">LATITUD:</td><td class="info-val">${formatNauticalCoord(record.lat, true)}</td></tr>
@@ -509,7 +530,6 @@
                 <tr><td class="info-label">DIST. ACUMULADA:</td><td class="info-val" style="color:#ff6b35;">${accNM.toFixed(2)} NM</td></tr>
             `;
 
-            // Agregar cualquier campo adicional recibido (excluyendo 'id' y los ya mostrados)
             const hiddenKeys = new Set(['id', 'lat', 'lon', 'velocidad', 'sog', 'rumbo', 'heading', 'cog', 'pitch', 'roll', 'date_event', 'ship_name']);
             Object.entries(raw).forEach(([key, val]) => {
                 if (hiddenKeys.has(key.toLowerCase()) || val === null || val === undefined || val === '') return;
@@ -528,6 +548,31 @@
                 map.removeLayer(trackHoverMarker);
             }
         }
+
+        // Detección fluida sobre el mapa: encuentra el track más cercano al cursor sin parpadeos por los guiones
+        map.on('mousemove', (e) => {
+            if (!showTracks || isTrackPanelPinned) return;
+
+            const visibleIds = currentFocus === 'all' ? Object.keys(tracks) : (tracks[currentFocus] ? [currentFocus] : []);
+            let bestId = null;
+            let bestPixelDist = 22; // Tolerancia de 22px alrededor de la línea
+
+            for (const id of visibleIds) {
+                const res = findNearestTrackRecord(id, e.latlng);
+                if (res && res.pixelDist < bestPixelDist) {
+                    bestPixelDist = res.pixelDist;
+                    bestId = id;
+                }
+            }
+
+            if (bestId) {
+                map.getContainer().style.cursor = 'pointer';
+                showTrackPointPanel(bestId, e.latlng);
+            } else {
+                map.getContainer().style.cursor = '';
+                closeTrackPointPanel();
+            }
+        });
 
         function updateTelemetryPanel() {
             const panel = document.getElementById('telemetryPanel');
@@ -785,39 +830,30 @@
 
             if (speedKn >= STOP_SPEED_THRESHOLD) {
                 if (!tracks[id]) {
-                    const polyline = L.polyline([], {
+                    // Línea visual (no interactiva para no cambiar color ni cortar eventos)
+                    tracks[id] = L.polyline([], {
                         color: '#ff4500',
                         weight: 3,
                         opacity: 0.9,
-                        dashArray: '4, 4'
+                        dashArray: '4, 4',
+                        interactive: false
                     });
 
-                    // Sin cambiar color del track: muestra triángulo/flecha y ventana de datos
-                    polyline.on('mousemove', (e) => {
-                        if (!isTrackPanelPinned) {
-                            showTrackPointPanel(id, e.latlng);
-                        }
+                    // Zona ancha invisible para permitir clic de fijado sin fallar
+                    const hitZone = L.polyline([], {
+                        color: '#000000',
+                        weight: 22,
+                        opacity: 0,
+                        interactive: true
                     });
 
-                    polyline.on('mouseover', (e) => {
-                        if (!isTrackPanelPinned) {
-                            showTrackPointPanel(id, e.latlng);
-                        }
-                    });
-
-                    polyline.on('mouseout', () => {
-                        if (!isTrackPanelPinned) {
-                            closeTrackPointPanel();
-                        }
-                    });
-
-                    polyline.on('click', (e) => {
+                    hitZone.on('click', (e) => {
                         L.DomEvent.stopPropagation(e);
                         isTrackPanelPinned = true;
                         showTrackPointPanel(id, e.latlng);
                     });
 
-                    tracks[id] = polyline;
+                    trackHitZones[id] = hitZone;
                 }
 
                 const latlngs = tracks[id].getLatLngs();
@@ -826,6 +862,7 @@
                 if (!lastPt || (Math.abs(lat - lastPt.lat) <= 0.5 && Math.abs(lon - lastPt.lng) <= 0.5)) {
                     if (!lastPt || lastPt.lat !== lat || lastPt.lng !== lon) {
                         tracks[id].addLatLng([lat, lon]);
+                        trackHitZones[id].addLatLng([lat, lon]);
                     }
                 }
                 applyTrackVisibility(id);
@@ -837,23 +874,31 @@
                 map.removeLayer(tracks[id]);
                 delete tracks[id];
             });
+            Object.keys(trackHitZones).forEach(id => {
+                map.removeLayer(trackHitZones[id]);
+                delete trackHitZones[id];
+            });
             Object.keys(supabaseDailyRecords).forEach(id => delete supabaseDailyRecords[id]);
             closeTrackPointPanel();
         }
 
         function applyTrackVisibility(targetId) {
             const track = tracks[targetId];
+            const hitZone = trackHitZones[targetId];
             if (!track) return;
 
             if (!showTracks) {
                 map.removeLayer(track);
+                if (hitZone) map.removeLayer(hitZone);
                 return;
             }
 
             if (currentFocus === "all" || targetId === currentFocus) {
                 track.addTo(map);
+                if (hitZone) hitZone.addTo(map);
             } else {
                 map.removeLayer(track);
+                if (hitZone) map.removeLayer(hitZone);
             }
         }
 
@@ -1000,7 +1045,7 @@
             Object.keys(tracks).forEach(id => applyTrackVisibility(id));
             
             if (currentFocus !== "all" && markers[currentFocus]) {
-                map.flyTo(markers[currentFocus].getLatLng(), 14);
+                map.flyTo(markers[currentFocus].getLatLng(), 15);
             }
         };
 
