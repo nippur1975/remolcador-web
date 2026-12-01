@@ -301,14 +301,24 @@
         let currentDayString = getLocalDayString();
         let isTrackPanelPinned = false;
 
-        // Marcador circular que señala el punto exacto del track inspeccionado
-        const trackHoverMarker = L.circleMarker([0, 0], {
-            radius: 6,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: '#00e5ff',
-            fillOpacity: 1,
-            interactive: false
+        function createTrackArrowIcon(rotation) {
+            return L.divIcon({
+                className: 'track-arrow-icon',
+                html: `<div style="transform: rotate(${rotation}deg); width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;">
+                    <svg width="16" height="18" viewBox="0 0 16 18" style="filter: drop-shadow(0 0 3px #000);">
+                        <polygon points="8,1 15,16 8,12 1,16" fill="#00e5ff" stroke="#ffffff" stroke-width="1.5"/>
+                    </svg>
+                </div>`,
+                iconSize: [18, 18],
+                iconAnchor: [9, 9]
+            });
+        }
+
+        // Marcador en forma de triángulo/flecha que señala el punto y rumbo del track
+        const trackHoverMarker = L.marker([0, 0], {
+            icon: createTrackArrowIcon(0),
+            interactive: false,
+            zIndexOffset: 900
         });
 
         const STOP_SPEED_THRESHOLD = 0.5;
@@ -453,7 +463,7 @@
             };
         }
 
-        function showTrackPointPanel(id, hoverLatLng, pin = false) {
+        function showTrackPointPanel(id, hoverLatLng) {
             const result = findNearestTrackRecord(id, hoverLatLng);
             if (!result) return;
 
@@ -461,12 +471,16 @@
             const raw = record.raw || {};
             const shipName = (raw.ship_name || raw.ship_id || id).toString().toUpperCase();
 
-            // Resaltar el punto exacto en el mapa
+            const vel = getVelocidad(raw).toFixed(1);
+            const rumboNum = getRumbo(raw);
+            const rumbo = rumboNum.toFixed(1);
+
+            // Colocar triángulo/flecha orientado al rumbo de ese punto
             trackHoverMarker.setLatLng([record.lat, record.lon]);
+            trackHoverMarker.setIcon(createTrackArrowIcon(rumboNum));
             if (!map.hasLayer(trackHoverMarker)) {
                 trackHoverMarker.addTo(map);
             }
-            trackHoverMarker.bringToFront();
 
             let timeStr = '--';
             const rawDate = raw.date_event || raw.created_at;
@@ -475,8 +489,6 @@
                 timeStr = `${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}`;
             }
 
-            const vel = getVelocidad(raw).toFixed(1);
-            const rumbo = getRumbo(raw).toFixed(1);
             const pitch = raw.pitch !== undefined && raw.pitch !== null ? `${parseFloat(raw.pitch).toFixed(1)}°` : '--';
             const roll = raw.roll !== undefined && raw.roll !== null ? `${parseFloat(raw.roll).toFixed(1)}°` : '--';
 
@@ -497,10 +509,10 @@
                 <tr><td class="info-label">DIST. ACUMULADA:</td><td class="info-val" style="color:#ff6b35;">${accNM.toFixed(2)} NM</td></tr>
             `;
 
-            // Agregar cualquier campo adicional presente en el registro de Supabase
-            const shownKeys = new Set(['lat', 'lon', 'velocidad', 'sog', 'rumbo', 'heading', 'cog', 'pitch', 'roll', 'date_event', 'ship_name']);
+            // Agregar cualquier campo adicional recibido (excluyendo 'id' y los ya mostrados)
+            const hiddenKeys = new Set(['id', 'lat', 'lon', 'velocidad', 'sog', 'rumbo', 'heading', 'cog', 'pitch', 'roll', 'date_event', 'ship_name']);
             Object.entries(raw).forEach(([key, val]) => {
-                if (shownKeys.has(key) || val === null || val === undefined || val === '') return;
+                if (hiddenKeys.has(key.toLowerCase()) || val === null || val === undefined || val === '') return;
                 const displayVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
                 rowsHtml += `<tr><td class="info-label">${escapeHtml(key.toUpperCase())}:</td><td class="info-val">${escapeHtml(displayVal)}</td></tr>`;
             });
@@ -780,22 +792,20 @@
                         dashArray: '4, 4'
                     });
 
-                    // Eventos de mouse sobre el track para mostrar los datos recibidos
+                    // Sin cambiar color del track: muestra triángulo/flecha y ventana de datos
                     polyline.on('mousemove', (e) => {
                         if (!isTrackPanelPinned) {
-                            showTrackPointPanel(id, e.latlng, false);
+                            showTrackPointPanel(id, e.latlng);
                         }
                     });
 
                     polyline.on('mouseover', (e) => {
-                        polyline.setStyle({ weight: 5, color: '#00e5ff' });
                         if (!isTrackPanelPinned) {
-                            showTrackPointPanel(id, e.latlng, false);
+                            showTrackPointPanel(id, e.latlng);
                         }
                     });
 
                     polyline.on('mouseout', () => {
-                        polyline.setStyle({ weight: 3, color: '#ff4500' });
                         if (!isTrackPanelPinned) {
                             closeTrackPointPanel();
                         }
@@ -804,7 +814,7 @@
                     polyline.on('click', (e) => {
                         L.DomEvent.stopPropagation(e);
                         isTrackPanelPinned = true;
-                        showTrackPointPanel(id, e.latlng, true);
+                        showTrackPointPanel(id, e.latlng);
                     });
 
                     tracks[id] = polyline;
