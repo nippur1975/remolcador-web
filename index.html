@@ -69,6 +69,33 @@
             100% { opacity: 1; transform: scale(1); }
         }
 
+        /* Ventana Inferior Derecha: Inspección de Punto del Track */
+        .track-point-panel {
+            display: none;
+            position: absolute; right: 15px; bottom: 15px; z-index: 1001;
+            background: rgba(20, 25, 30, 0.96); padding: 14px; border-radius: 4px;
+            width: 290px; max-height: 60vh; overflow-y: auto;
+            border-top: 3px solid #ff4500; color: var(--tz-text);
+            backdrop-filter: blur(6px); box-shadow: 0 6px 20px rgba(0,0,0,0.75);
+        }
+
+        .track-point-panel::-webkit-scrollbar { width: 5px; }
+        .track-point-panel::-webkit-scrollbar-thumb { background: #34495e; border-radius: 3px; }
+
+        .track-point-header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #2c3e50; padding-bottom: 6px; margin-bottom: 8px;
+        }
+
+        .track-point-title {
+            font-weight: bold; font-size: 12px; color: #ff6b35; letter-spacing: 0.5px;
+        }
+
+        .track-pin-badge {
+            font-size: 9px; font-weight: bold; padding: 2px 5px; border-radius: 3px;
+            background: rgba(255, 107, 53, 0.2); border: 1px solid #ff6b35; color: #ff6b35;
+        }
+
         /* Panel de Control Superior Derecho */
         .selector-panel {
             position: absolute; top: 15px; right: 15px; z-index: 1000;
@@ -125,10 +152,10 @@
         }
 
         .vessel-info-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-        .vessel-info-table td { padding: 4px 0; border-bottom: 1px solid #2c3e50; }
+        .vessel-info-table td { padding: 4px 0; border-bottom: 1px solid #2c3e50; vertical-align: top; }
         .vessel-info-table tr:last-child td { border-bottom: none; }
-        .info-label { color: #95a5a6; font-weight: 600; }
-        .info-val { text-align: right; font-weight: bold; color: #ffffff; font-family: 'Consolas', monospace; }
+        .info-label { color: #95a5a6; font-weight: 600; padding-right: 8px; }
+        .info-val { text-align: right; font-weight: bold; color: #ffffff; font-family: 'Consolas', monospace; word-break: break-all; }
 
         .leaflet-control-zoom, .leaflet-control-layers, .polyline-measure-unicode-icon { display: none !important; }
     </style>
@@ -203,6 +230,18 @@
         </table>
     </div>
 
+    <!-- Ventana Inferior Derecha: Datos Históricos del Punto del Track -->
+    <div class="track-point-panel" id="trackPointPanel">
+        <div class="track-point-header">
+            <span class="track-point-title" id="tp-title">DATOS DEL TRACK</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+                <span class="track-pin-badge" id="tp-pin-badge">HOVER</span>
+                <span style="cursor:pointer; color:#aaa; font-weight:bold; font-size:12px;" onclick="closeTrackPointPanel()" title="Cerrar">✕</span>
+            </div>
+        </div>
+        <table class="vessel-info-table" id="trackPointTable"></table>
+    </div>
+
     <!-- Menú Flotante de Exportación Excel -->
     <div class="export-modal" id="exportModal">
         <div class="export-title">
@@ -260,6 +299,17 @@
         let showTracks = true;
         let showSeaMarks = true;
         let currentDayString = getLocalDayString();
+        let isTrackPanelPinned = false;
+
+        // Marcador circular que señala el punto exacto del track inspeccionado
+        const trackHoverMarker = L.circleMarker([0, 0], {
+            radius: 6,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: '#00e5ff',
+            fillOpacity: 1,
+            interactive: false
+        });
 
         const STOP_SPEED_THRESHOLD = 0.5;
         const MAX_VALID_GAP_MS = 10 * 60 * 1000;
@@ -357,6 +407,116 @@
             return isNaN(num) ? 0 : num;
         }
 
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function findNearestTrackRecord(id, hoverLatLng) {
+            const records = supabaseDailyRecords[id] || [];
+            if (records.length === 0) return null;
+
+            let closestIdx = 0;
+            let minDistSq = Infinity;
+
+            for (let i = 0; i < records.length; i++) {
+                const r = records[i];
+                const dLat = r.lat - hoverLatLng.lat;
+                const dLon = r.lon - hoverLatLng.lng;
+                const distSq = (dLat * dLat) + (dLon * dLon);
+                if (distSq < minDistSq) {
+                    minDistSq = distSq;
+                    closestIdx = i;
+                }
+            }
+
+            // Calcular distancia acumulada del día hasta ese punto exacto
+            let accNM = 0;
+            for (let i = 0; i < closestIdx; i++) {
+                const curr = records[i];
+                const next = records[i + 1];
+                const dt = next.timeMs - curr.timeMs;
+                if (dt > 0 && dt <= MAX_VALID_GAP_MS && Math.abs(next.lat - curr.lat) <= 0.5 && Math.abs(next.lon - curr.lon) <= 0.5) {
+                    if (curr.speedKn >= STOP_SPEED_THRESHOLD) {
+                        accNM += calcDistanceNM(curr.lat, curr.lon, next.lat, next.lon);
+                    }
+                }
+            }
+
+            return {
+                record: records[closestIdx],
+                index: closestIdx + 1,
+                total: records.length,
+                accNM
+            };
+        }
+
+        function showTrackPointPanel(id, hoverLatLng, pin = false) {
+            const result = findNearestTrackRecord(id, hoverLatLng);
+            if (!result) return;
+
+            const { record, index, total, accNM } = result;
+            const raw = record.raw || {};
+            const shipName = (raw.ship_name || raw.ship_id || id).toString().toUpperCase();
+
+            // Resaltar el punto exacto en el mapa
+            trackHoverMarker.setLatLng([record.lat, record.lon]);
+            if (!map.hasLayer(trackHoverMarker)) {
+                trackHoverMarker.addTo(map);
+            }
+            trackHoverMarker.bringToFront();
+
+            let timeStr = '--';
+            const rawDate = raw.date_event || raw.created_at;
+            if (rawDate) {
+                const d = new Date(rawDate);
+                timeStr = `${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}`;
+            }
+
+            const vel = getVelocidad(raw).toFixed(1);
+            const rumbo = getRumbo(raw).toFixed(1);
+            const pitch = raw.pitch !== undefined && raw.pitch !== null ? `${parseFloat(raw.pitch).toFixed(1)}°` : '--';
+            const roll = raw.roll !== undefined && raw.roll !== null ? `${parseFloat(raw.roll).toFixed(1)}°` : '--';
+
+            document.getElementById('tp-title').innerText = `${shipName} (PTO ${index}/${total})`;
+            const badge = document.getElementById('tp-pin-badge');
+            badge.innerText = isTrackPanelPinned ? 'FIJADO' : 'HOVER';
+            badge.style.borderColor = isTrackPanelPinned ? '#00e5ff' : '#ff6b35';
+            badge.style.color = isTrackPanelPinned ? '#00e5ff' : '#ff6b35';
+
+            // Filas principales formateadas
+            let rowsHtml = `
+                <tr><td class="info-label">FECHA / HORA:</td><td class="info-val" style="color:#00e5ff;">${escapeHtml(timeStr)}</td></tr>
+                <tr><td class="info-label">LATITUD:</td><td class="info-val">${formatNauticalCoord(record.lat, true)}</td></tr>
+                <tr><td class="info-label">LONGITUD:</td><td class="info-val">${formatNauticalCoord(record.lon, false)}</td></tr>
+                <tr><td class="info-label">VELOCIDAD:</td><td class="info-val" style="color:var(--tz-accent);">${vel} kn</td></tr>
+                <tr><td class="info-label">RUMBO:</td><td class="info-val">${rumbo}°</td></tr>
+                <tr><td class="info-label">PITCH / ROLL:</td><td class="info-val">${pitch} / ${roll}</td></tr>
+                <tr><td class="info-label">DIST. ACUMULADA:</td><td class="info-val" style="color:#ff6b35;">${accNM.toFixed(2)} NM</td></tr>
+            `;
+
+            // Agregar cualquier campo adicional presente en el registro de Supabase
+            const shownKeys = new Set(['lat', 'lon', 'velocidad', 'sog', 'rumbo', 'heading', 'cog', 'pitch', 'roll', 'date_event', 'ship_name']);
+            Object.entries(raw).forEach(([key, val]) => {
+                if (shownKeys.has(key) || val === null || val === undefined || val === '') return;
+                const displayVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
+                rowsHtml += `<tr><td class="info-label">${escapeHtml(key.toUpperCase())}:</td><td class="info-val">${escapeHtml(displayVal)}</td></tr>`;
+            });
+
+            document.getElementById('trackPointTable').innerHTML = rowsHtml;
+            document.getElementById('trackPointPanel').style.display = 'block';
+        }
+
+        function closeTrackPointPanel() {
+            isTrackPanelPinned = false;
+            document.getElementById('trackPointPanel').style.display = 'none';
+            if (map.hasLayer(trackHoverMarker)) {
+                map.removeLayer(trackHoverMarker);
+            }
+        }
+
         function updateTelemetryPanel() {
             const panel = document.getElementById('telemetryPanel');
             if (currentFocus === 'all' || !vesselCurrentData[currentFocus]) {
@@ -431,6 +591,7 @@
             showTracks = !showTracks;
             document.getElementById('btn-tracks').classList.toggle('active', showTracks);
             Object.keys(tracks).forEach(id => applyTrackVisibility(id));
+            if (!showTracks) closeTrackPointPanel();
         }
 
         function updateExportTargetLabel() {
@@ -485,11 +646,9 @@
             return allRows;
         }
 
-        // Calcula y añade las columnas distancia_tramo_nm y distancia_acumulada_nm por cada embarcación
         function enrichNmeaRowsWithDistance(rows) {
             if (!rows || rows.length === 0) return [];
 
-            // Ordenar cronológicamente ascendente para calcular tramo a tramo
             const sorted = [...rows].sort((a, b) => new Date(a.date_event) - new Date(b.date_event));
             const lastByVessel = {};
             const accByVessel = {};
@@ -527,7 +686,6 @@
                 };
             });
 
-            // Devolver en orden descendente (más reciente arriba, igual que la consulta original)
             return enriched.reverse();
         }
 
@@ -594,7 +752,7 @@
             });
         }
 
-        function registerSupabaseRecord(id, lat, lon, dateEvent, speedKn) {
+        function registerSupabaseRecord(id, lat, lon, dateEvent, speedKn, rawData) {
             if (!isValidCoordinate(lat, lon)) return;
 
             const eventTimeMs = dateEvent ? new Date(dateEvent).getTime() : Date.now();
@@ -611,16 +769,45 @@
 
             if (lastRec && lastRec.timeMs === eventTimeMs) return;
 
-            records.push({ lat, lon, timeMs: eventTimeMs, speedKn });
+            records.push({ lat, lon, timeMs: eventTimeMs, speedKn, raw: rawData });
 
             if (speedKn >= STOP_SPEED_THRESHOLD) {
                 if (!tracks[id]) {
-                    tracks[id] = L.polyline([], {
+                    const polyline = L.polyline([], {
                         color: '#ff4500',
-                        weight: 2.5,
+                        weight: 3,
                         opacity: 0.9,
                         dashArray: '4, 4'
                     });
+
+                    // Eventos de mouse sobre el track para mostrar los datos recibidos
+                    polyline.on('mousemove', (e) => {
+                        if (!isTrackPanelPinned) {
+                            showTrackPointPanel(id, e.latlng, false);
+                        }
+                    });
+
+                    polyline.on('mouseover', (e) => {
+                        polyline.setStyle({ weight: 5, color: '#00e5ff' });
+                        if (!isTrackPanelPinned) {
+                            showTrackPointPanel(id, e.latlng, false);
+                        }
+                    });
+
+                    polyline.on('mouseout', () => {
+                        polyline.setStyle({ weight: 3, color: '#ff4500' });
+                        if (!isTrackPanelPinned) {
+                            closeTrackPointPanel();
+                        }
+                    });
+
+                    polyline.on('click', (e) => {
+                        L.DomEvent.stopPropagation(e);
+                        isTrackPanelPinned = true;
+                        showTrackPointPanel(id, e.latlng, true);
+                    });
+
+                    tracks[id] = polyline;
                 }
 
                 const latlngs = tracks[id].getLatLngs();
@@ -641,6 +828,7 @@
                 delete tracks[id];
             });
             Object.keys(supabaseDailyRecords).forEach(id => delete supabaseDailyRecords[id]);
+            closeTrackPointPanel();
         }
 
         function applyTrackVisibility(targetId) {
@@ -679,7 +867,7 @@
             const rumbo = getRumbo(data);
 
             if (type === 'propio') {
-                registerSupabaseRecord(id, lat, lon, data.date_event, speedKn);
+                registerSupabaseRecord(id, lat, lon, data.date_event, speedKn, data);
             }
 
             const name = (data.ship_name || data.ship_id || id).toString().toUpperCase();
@@ -795,6 +983,7 @@
 
         document.getElementById('shipSelector').onchange = (e) => {
             currentFocus = e.target.value;
+            closeTrackPointPanel();
             updateExportTargetLabel();
             updateTelemetryPanel();
             Object.keys(markers).forEach(id => applyVisibilityFilter(id));
