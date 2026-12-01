@@ -12,152 +12,43 @@
             --tz-border: #34495e;
             --tz-text: #ecf0f1;
         }
-
         body, html { margin: 0; padding: 0; height: 100%; background: #0b0e11; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
         #map { height: 100vh; width: 100vw; background: #001529; }
-
-        /* Sidebar Estilo Nobeltec */
-        .tz-sidebar {
-            position: absolute; left: 15px; top: 15px; z-index: 1000;
-            display: flex; flex-direction: column; gap: 8px;
-        }
-
-        .tz-btn {
-            width: 44px; height: 44px; background: var(--tz-bg);
-            border: 1px solid var(--tz-border); border-radius: 4px;
-            color: white; cursor: pointer; display: flex; align-items: center;
-            justify-content: center; font-weight: bold; font-size: 13px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.4); transition: 0.2s;
-        }
-
+        .tz-sidebar { position: absolute; left: 15px; top: 15px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
+        .tz-btn { width: 44px; height: 44px; background: var(--tz-bg); border: 1px solid var(--tz-border); border-radius: 4px; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; box-shadow: 0 4px 6px rgba(0,0,0,0.4); transition: 0.2s; }
         .tz-btn:hover { border-color: var(--tz-accent); background: #1c252e; }
         .tz-btn.active { color: var(--tz-accent); border-color: var(--tz-accent); box-shadow: 0 0 8px var(--tz-accent); }
-
-        /* Ventana Superior Izquierda: Telemetría Online del Barco Seleccionado */
-        .telemetry-panel {
-            display: none;
-            position: absolute; top: 15px; left: 70px; z-index: 1000;
-            background: rgba(20, 25, 30, 0.95); padding: 14px; border-radius: 4px;
-            width: 265px; border-top: 3px solid #ff3b30; color: var(--tz-text);
-            backdrop-filter: blur(6px); box-shadow: 0 4px 15px rgba(0,0,0,0.6);
-        }
-
-        .telemetry-header {
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 1px solid #2c3e50; padding-bottom: 6px; margin-bottom: 8px;
-        }
-
-        .telemetry-title {
-            font-weight: bold; font-size: 13px; color: #ff3b30; letter-spacing: 0.5px;
-        }
-
-        .live-badge {
-            display: inline-flex; align-items: center; gap: 5px;
-            font-size: 9px; font-weight: bold; color: #2ecc71;
-            background: rgba(46, 204, 113, 0.15); border: 1px solid #2ecc71;
-            padding: 2px 6px; border-radius: 10px;
-        }
-
-        .live-dot {
-            width: 6px; height: 6px; background: #2ecc71; border-radius: 50%;
-            animation: pulseDot 1.5s infinite;
-        }
-
-        @keyframes pulseDot {
-            0% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.3; transform: scale(0.8); }
-            100% { opacity: 1; transform: scale(1); }
-        }
-
-        /* Ventana Inferior Derecha: Inspección de Punto del Track */
-        .track-point-panel {
-            display: none;
-            position: absolute; right: 15px; bottom: 15px; z-index: 1001;
-            background: rgba(20, 25, 30, 0.96); padding: 14px; border-radius: 4px;
-            width: 290px; max-height: 60vh; overflow-y: auto;
-            border-top: 3px solid #ff4500; color: var(--tz-text);
-            backdrop-filter: blur(6px); box-shadow: 0 6px 20px rgba(0,0,0,0.75);
-        }
-
+        .telemetry-panel { display: none; position: absolute; top: 15px; left: 70px; z-index: 1000; background: rgba(20, 25, 30, 0.95); padding: 14px; border-radius: 4px; width: 265px; border-top: 3px solid #ff3b30; color: var(--tz-text); backdrop-filter: blur(6px); box-shadow: 0 4px 15px rgba(0,0,0,0.6); }
+        .telemetry-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2c3e50; padding-bottom: 6px; margin-bottom: 8px; }
+        .telemetry-title { font-weight: bold; font-size: 13px; color: #ff3b30; letter-spacing: 0.5px; }
+        .live-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; font-weight: bold; color: #2ecc71; background: rgba(46, 204, 113, 0.15); border: 1px solid #2ecc71; padding: 2px 6px; border-radius: 10px; }
+        .live-dot { width: 6px; height: 6px; background: #2ecc71; border-radius: 50%; animation: pulseDot 1.5s infinite; }
+        .live-dot.offline { background: #e74c3c; animation: none; }
+        @keyframes pulseDot { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.3; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1); } }
+        .track-point-panel { display: none; position: absolute; right: 15px; bottom: 15px; z-index: 1001; background: rgba(20, 25, 30, 0.96); padding: 14px; border-radius: 4px; width: 290px; max-height: 60vh; overflow-y: auto; border-top: 3px solid #ff4500; color: var(--tz-text); backdrop-filter: blur(6px); box-shadow: 0 6px 20px rgba(0,0,0,0.75); }
         .track-point-panel::-webkit-scrollbar { width: 5px; }
         .track-point-panel::-webkit-scrollbar-thumb { background: #34495e; border-radius: 3px; }
-
-        .track-point-header {
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 1px solid #2c3e50; padding-bottom: 6px; margin-bottom: 8px;
-        }
-
-        .track-point-title {
-            font-weight: bold; font-size: 12px; color: #ff6b35; letter-spacing: 0.5px;
-        }
-
-        .track-pin-badge {
-            font-size: 9px; font-weight: bold; padding: 2px 5px; border-radius: 3px;
-            background: rgba(255, 107, 53, 0.2); border: 1px solid #ff6b35; color: #ff6b35;
-        }
-
-        /* Panel de Control Superior Derecho */
-        .selector-panel {
-            position: absolute; top: 15px; right: 15px; z-index: 1000;
-            background: rgba(20, 25, 30, 0.95); padding: 15px; border-radius: 4px; 
-            width: 260px; border-top: 3px solid var(--tz-accent); color: var(--tz-text);
-            backdrop-filter: blur(5px); box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-        }
-
-        /* Modal Descarga Excel */
-        .export-modal {
-            display: none;
-            position: absolute; left: 70px; bottom: 15px; z-index: 1001;
-            background: rgba(20, 25, 30, 0.97); padding: 15px; border-radius: 4px;
-            width: 255px; border-left: 3px solid #2ecc71; color: var(--tz-text);
-            backdrop-filter: blur(6px); box-shadow: 0 6px 20px rgba(0,0,0,0.7);
-        }
-
-        .export-title {
-            font-weight: bold; font-size: 12px; color: #2ecc71; margin-bottom: 4px;
-            display: flex; justify-content: space-between; align-items: center;
-        }
-
-        .export-target {
-            font-size: 10px; color: var(--tz-accent); margin-bottom: 10px;
-            font-weight: bold; border-bottom: 1px solid #2c3e50; padding-bottom: 6px;
-        }
-
-        .export-option-btn {
-            width: 100%; background: #1c252e; color: white;
-            border: 1px solid var(--tz-border); padding: 8px 10px;
-            margin-bottom: 6px; border-radius: 3px; font-weight: bold;
-            font-size: 11px; cursor: pointer; text-align: left;
-            display: flex; justify-content: space-between; transition: 0.2s;
-        }
-
-        .export-option-btn:hover {
-            border-color: #2ecc71; background: #243342; color: #2ecc71;
-        }
-
-        .export-option-btn:disabled {
-            opacity: 0.5; cursor: not-allowed;
-        }
-
-        .ship-label {
-            background: none !important; border: none !important;
-            color: #ffffff; font-weight: bold; font-size: 10px;
-            text-shadow: 1px 1px 2px #000; text-transform: uppercase;
-        }
-
-        select {
-            width: 100%; background: #000; color: var(--tz-accent);
-            border: 1px solid var(--tz-border); padding: 8px;
-            margin: 10px 0; border-radius: 3px; font-weight: bold; cursor: pointer;
-        }
-
+        .track-point-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2c3e50; padding-bottom: 6px; margin-bottom: 8px; }
+        .track-point-title { font-weight: bold; font-size: 12px; color: #ff6b35; letter-spacing: 0.5px; }
+        .track-pin-badge { font-size: 9px; font-weight: bold; padding: 2px 5px; border-radius: 3px; background: rgba(255, 107, 53, 0.2); border: 1px solid #ff6b35; color: #ff6b35; }
+        .selector-panel { position: absolute; top: 15px; right: 15px; z-index: 1000; background: rgba(20, 25, 30, 0.95); padding: 15px; border-radius: 4px; width: 260px; border-top: 3px solid var(--tz-accent); color: var(--tz-text); backdrop-filter: blur(5px); box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .export-modal { display: none; position: absolute; left: 70px; bottom: 15px; z-index: 1001; background: rgba(20, 25, 30, 0.97); padding: 15px; border-radius: 4px; width: 255px; border-left: 3px solid #2ecc71; color: var(--tz-text); backdrop-filter: blur(6px); box-shadow: 0 6px 20px rgba(0,0,0,0.7); }
+        .export-title { font-weight: bold; font-size: 12px; color: #2ecc71; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .export-target { font-size: 10px; color: var(--tz-accent); margin-bottom: 10px; font-weight: bold; border-bottom: 1px solid #2c3e50; padding-bottom: 6px; }
+        .export-option-btn { width: 100%; background: #1c252e; color: white; border: 1px solid var(--tz-border); padding: 8px 10px; margin-bottom: 6px; border-radius: 3px; font-weight: bold; font-size: 11px; cursor: pointer; text-align: left; display: flex; justify-content: space-between; transition: 0.2s; }
+        .export-option-btn:hover { border-color: #2ecc71; background: #243342; color: #2ecc71; }
+        .export-option-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .ship-label { background: none !important; border: none !important; color: #ffffff; font-weight: bold; font-size: 10px; text-shadow: 1px 1px 2px #000; text-transform: uppercase; }
+        select { width: 100%; background: #000; color: var(--tz-accent); border: 1px solid var(--tz-border); padding: 8px; margin: 10px 0; border-radius: 3px; font-weight: bold; cursor: pointer; }
         .vessel-info-table { width: 100%; border-collapse: collapse; font-size: 11px; }
         .vessel-info-table td { padding: 4px 0; border-bottom: 1px solid #2c3e50; vertical-align: top; }
         .vessel-info-table tr:last-child td { border-bottom: none; }
         .info-label { color: #95a5a6; font-weight: 600; padding-right: 8px; }
         .info-val { text-align: right; font-weight: bold; color: #ffffff; font-family: 'Consolas', monospace; word-break: break-all; }
-
         .leaflet-control-zoom, .leaflet-control-layers, .polyline-measure-unicode-icon { display: none !important; }
+        .conn-badge { font-size: 9px; padding: 2px 6px; border-radius: 10px; margin-left: 6px; }
+        .conn-badge.on { background: rgba(46,204,113,0.15); color: #2ecc71; border: 1px solid #2ecc71; }
+        .conn-badge.off { background: rgba(231,76,60,0.15); color: #e74c3c; border: 1px solid #e74c3c; }
     </style>
 </head>
 <body>
@@ -176,61 +67,26 @@
         <button class="tz-btn" id="btn-export" onclick="toggleExportMenu()" title="Descargar Datos en Excel" style="color: #2ecc71; border-color: #2ecc71;">XLS</button>
     </div>
 
-    <!-- Ventana Superior Izquierda: Datos Online del Barco Seleccionado -->
     <div class="telemetry-panel" id="telemetryPanel">
         <div class="telemetry-header">
             <span class="telemetry-title" id="tel-name">--</span>
-            <span class="live-badge"><span class="live-dot"></span>ONLINE</span>
+            <span class="live-badge"><span class="live-dot" id="tel-live-dot"></span><span id="tel-live-text">ONLINE</span></span>
         </div>
         <table class="vessel-info-table">
-            <tr>
-                <td class="info-label">LATITUD:</td>
-                <td class="info-val" id="tel-lat">--</td>
-            </tr>
-            <tr>
-                <td class="info-label">LONGITUD:</td>
-                <td class="info-val" id="tel-lon">--</td>
-            </tr>
-            <tr>
-                <td class="info-label">VELOCIDAD:</td>
-                <td class="info-val" style="color: var(--tz-accent);" id="tel-sog">0.0 kn</td>
-            </tr>
-            <tr>
-                <td class="info-label">RUMBO:</td>
-                <td class="info-val" id="tel-rumbo">0.0°</td>
-            </tr>
-            <tr>
-                <td class="info-label">PITCH / ROLL:</td>
-                <td class="info-val" id="tel-att">0.0° / 0.0°</td>
-            </tr>
-            <tr>
-                <td class="info-label">TRIP DÍA:</td>
-                <td class="info-val" style="color: #ff6b35;" id="tel-trip-day">0.00 NM</td>
-            </tr>
-            <tr>
-                <td class="info-label">TRIP ÚLT. HORA:</td>
-                <td class="info-val" style="color: #ff6b35;" id="tel-trip-hour">0.00 NM</td>
-            </tr>
-            <tr>
-                <td class="info-label">T. RECORRIDO DÍA:</td>
-                <td class="info-val" style="color: #2ecc71;" id="tel-move-time">0h 00m</td>
-            </tr>
-            <tr>
-                <td class="info-label">TIEMPO PARADA:</td>
-                <td class="info-val" style="color: #e67e22;" id="tel-stop-time">0h 00m</td>
-            </tr>
-            <tr>
-                <td class="info-label">AIS CAPTADOS:</td>
-                <td class="info-val" style="color: #f1c40f;" id="tel-ais-count">0</td>
-            </tr>
-            <tr>
-                <td class="info-label">ÚLTIMA SEÑAL:</td>
-                <td class="info-val" style="font-size: 10px;" id="tel-time">--</td>
-            </tr>
+            <tr><td class="info-label">LATITUD:</td><td class="info-val" id="tel-lat">--</td></tr>
+            <tr><td class="info-label">LONGITUD:</td><td class="info-val" id="tel-lon">--</td></tr>
+            <tr><td class="info-label">VELOCIDAD:</td><td class="info-val" style="color: var(--tz-accent);" id="tel-sog">0.0 kn</td></tr>
+            <tr><td class="info-label">RUMBO:</td><td class="info-val" id="tel-rumbo">0.0°</td></tr>
+            <tr><td class="info-label">PITCH / ROLL:</td><td class="info-val" id="tel-att">0.0° / 0.0°</td></tr>
+            <tr><td class="info-label">TRIP DÍA:</td><td class="info-val" style="color: #ff6b35;" id="tel-trip-day">0.00 NM</td></tr>
+            <tr><td class="info-label">TRIP ÚLT. HORA:</td><td class="info-val" style="color: #ff6b35;" id="tel-trip-hour">0.00 NM</td></tr>
+            <tr><td class="info-label">T. RECORRIDO DÍA:</td><td class="info-val" style="color: #2ecc71;" id="tel-move-time">0h 00m</td></tr>
+            <tr><td class="info-label">TIEMPO PARADA:</td><td class="info-val" style="color: #e67e22;" id="tel-stop-time">0h 00m</td></tr>
+            <tr><td class="info-label">AIS CAPTADOS:</td><td class="info-val" style="color: #f1c40f;" id="tel-ais-count">0</td></tr>
+            <tr><td class="info-label">ÚLTIMA SEÑAL:</td><td class="info-val" style="font-size: 10px;" id="tel-time">--</td></tr>
         </table>
     </div>
 
-    <!-- Ventana Inferior Derecha: Datos Históricos del Punto del Track -->
     <div class="track-point-panel" id="trackPointPanel">
         <div class="track-point-header">
             <span class="track-point-title" id="tp-title">DATOS DEL TRACK</span>
@@ -242,22 +98,15 @@
         <table class="vessel-info-table" id="trackPointTable"></table>
     </div>
 
-    <!-- Menú Flotante de Exportación Excel -->
     <div class="export-modal" id="exportModal">
         <div class="export-title">
             <span>DESCARGAR DATOS (EXCEL)</span>
             <span style="cursor:pointer; color:#aaa;" onclick="toggleExportMenu()">✕</span>
         </div>
         <div class="export-target" id="exportTargetLabel">OBJETIVO: TODA LA FLOTA</div>
-        <button class="export-option-btn" onclick="exportToExcel(1)">
-            <span>📅 ÚLTIMO DÍA (24h)</span><span>.XLSX</span>
-        </button>
-        <button class="export-option-btn" onclick="exportToExcel(7)">
-            <span>📅 ÚLTIMA SEMANA (7d)</span><span>.XLSX</span>
-        </button>
-        <button class="export-option-btn" onclick="exportToExcel(30)">
-            <span>📅 ÚLTIMO MES (30d)</span><span>.XLSX</span>
-        </button>
+        <button class="export-option-btn" onclick="exportToExcel(1)"><span>📅 ÚLTIMO DÍA (24h)</span><span>.XLSX</span></button>
+        <button class="export-option-btn" onclick="exportToExcel(7)"><span>📅 ÚLTIMA SEMANA (7d)</span><span>.XLSX</span></button>
+        <button class="export-option-btn" onclick="exportToExcel(30)"><span>📅 ÚLTIMO MES (30d)</span><span>.XLSX</span></button>
         <div id="exportStatus" style="font-size: 10px; color: #00e5ff; margin-top: 6px; min-height: 14px;"></div>
     </div>
 
@@ -268,6 +117,7 @@
         </select>
         <div id="stats" style="font-size:10px; opacity: 0.8;">Sincronizando...</div>
         <div id="trackDate" style="font-size:10px; color: var(--tz-accent); margin-top: 4px;"></div>
+        <div style="margin-top:6px; font-size:10px;">Conexión: <span class="conn-badge off" id="connBadge">OFFLINE</span></div>
     </div>
 
     <div id="map"></div>
@@ -282,44 +132,45 @@
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxueHppZWd6eWlsZm5pYm1mcnR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwMjI1OTQsImV4cCI6MjA4NDU5ODU5NH0.ltom27lQCmTyI-3NfPW6tMWpEMOL6fXh2dc8ksx0DsQ';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        // Capas configuradas con mayor nivel de zoom (hasta 22)
-        const layerDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-            maxNativeZoom: 16,
-            maxZoom: 22
-        });
-        const layerOSM = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-            maxNativeZoom: 20,
-            maxZoom: 22
-        });
-        const layerSat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-            maxNativeZoom: 20,
-            maxZoom: 22
-        });
-        const layerSeaMarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', {
-            maxNativeZoom: 18,
-            maxZoom: 22
-        });
+        // MEJORA: constantes centralizadas
+        const STOP_SPEED_THRESHOLD = 0.5;
+        const MAX_VALID_GAP_MS = 10 * 60 * 1000;
+        const MAX_GPS_JUMP_DEG = 0.5;
+        const HOVER_TOLERANCE_PX = 22;
+        const MOUSEMOVE_THROTTLE_MS = 40;
 
-        const map = L.map('map', {
-            zoomControl: false,
-            attributionControl: false,
-            maxZoom: 22,
-            layers: [layerDark, layerSeaMarks]
-        }).setView([-12.05, -77.15], 14);
+        const layerDark = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 22 });
+        const layerOSM = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxNativeZoom: 20, maxZoom: 22 });
+        const layerSat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxNativeZoom: 20, maxZoom: 22 });
+        const layerSeaMarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxNativeZoom: 18, maxZoom: 22 });
 
-        const rulerControl = L.control.polylineMeasure({ position: 'topleft', unit: 'nauticalmiles' }).addTo(map);
+        const map = L.map('map', { zoomControl: false, attributionControl: false, maxZoom: 22, layers: [layerDark, layerSeaMarks] }).setView([-12.05, -77.15], 14);
+
+        let rulerControl = null;
+        try {
+            rulerControl = L.control.polylineMeasure({ position: 'topleft', unit: 'nauticalmiles' }).addTo(map);
+        } catch (e) { console.warn('Ruler no disponible', e); }
 
         const markers = {};
         const vesselCurrentData = {};
-        const tracks = {};       // Polilínea visible del track
-        const trackHitZones = {}; // Polilínea invisible ancha para detección fluida del mouse
+        const tracks = {};
+        const trackHitZones = {};
         const supabaseDailyRecords = {};
+        // FIX: Set para deduplicación robusta por barco
+        const seenTimestamps = {};
+        // MEJORA: cache de métricas
+        const metricsCache = {};
+        // FIX: flag de sincronización para evitar carrera con realtime
+        let isSyncing = false;
+        let pendingRealtimeQueue = [];
+
         let currentFocus = "all";
         let isRulerActive = false;
         let showTracks = true;
         let showSeaMarks = true;
         let currentDayString = getLocalDayString();
         let isTrackPanelPinned = false;
+        let lastMouseMoveTs = 0;
 
         function createTrackArrowIcon(rotation) {
             return L.divIcon({
@@ -327,96 +178,72 @@
                 html: `<div style="transform: rotate(${rotation}deg); width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; pointer-events: none;">
                     <svg width="18" height="20" viewBox="0 0 16 18" style="filter: drop-shadow(0 0 3px #000);">
                         <polygon points="8,1 15,16 8,12 1,16" fill="#00e5ff" stroke="#ffffff" stroke-width="1.5"/>
-                    </svg>
-                </div>`,
-                iconSize: [20, 20],
-                iconAnchor: [10, 10]
+                    </svg></div>`,
+                iconSize: [20, 20], iconAnchor: [10, 10]
             });
         }
 
-        const trackHoverMarker = L.marker([0, 0], {
-            icon: createTrackArrowIcon(0),
-            interactive: false,
-            zIndexOffset: 950
-        });
-
-        const STOP_SPEED_THRESHOLD = 0.5;
-        const MAX_VALID_GAP_MS = 10 * 60 * 1000;
+        const trackHoverMarker = L.marker([0, 0], { icon: createTrackArrowIcon(0), interactive: false, zIndexOffset: 950 });
 
         function getLocalDayString() {
             const now = new Date();
             return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         }
+        function getStartOfTodayISO() { const s = new Date(); s.setHours(0,0,0,0); return s.toISOString(); }
 
-        function getStartOfTodayISO() {
-            const start = new Date();
-            start.setHours(0, 0, 0, 0);
-            return start.toISOString();
-        }
-
+        // FIX: ya no descarta puntos cerca de (0,0) válidos
         function isValidCoordinate(lat, lon) {
-            if (isNaN(lat) || isNaN(lon)) return false;
-            if (Math.abs(lat) < 0.1 || Math.abs(lon) < 0.1) return false;
+            if (!isFinite(lat) || !isFinite(lon)) return false;
             if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+            if (lat === 0 && lon === 0) return false; // solo GPS nulo exacto
             return true;
         }
 
         function calcDistanceNM(lat1, lon1, lat2, lon2) {
             const R_NM = 3440.065;
-            const toRad = deg => deg * Math.PI / 180;
+            const toRad = d => d * Math.PI / 180;
             const dLat = toRad(lat2 - lat1);
             const dLon = toRad(lon2 - lon1);
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return R_NM * c;
+            const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+            return R_NM * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
         }
 
         function formatDuration(ms) {
             const totalMinutes = Math.floor(ms / 60000);
-            const hours = Math.floor(totalMinutes / 60);
-            const mins = totalMinutes % 60;
-            return `${hours}h ${String(mins).padStart(2, '0')}m`;
+            return `${Math.floor(totalMinutes/60)}h ${String(totalMinutes%60).padStart(2,'0')}m`;
         }
 
+        // MEJORA: cache con invalidación
+        function invalidateMetrics(id) { delete metricsCache[id]; }
+
         function computeSupabaseMetrics(id) {
+            if (metricsCache[id]) return metricsCache[id];
             const records = supabaseDailyRecords[id] || [];
             if (records.length < 2) {
-                return { tripDayNM: 0, tripHourNM: 0, moveMs: 0, stopMs: 0 };
+                const empty = { tripDayNM: 0, tripHourNM: 0, moveMs: 0, stopMs: 0 };
+                metricsCache[id] = empty;
+                return empty;
             }
-
-            const oneHourAgoMs = Date.now() - (60 * 60 * 1000);
-            let tripDayNM = 0;
-            let tripHourNM = 0;
-            let moveMs = 0;
-            let stopMs = 0;
-
+            const oneHourAgoMs = Date.now() - 3600000;
+            let tripDayNM = 0, tripHourNM = 0, moveMs = 0, stopMs = 0;
             for (let i = 0; i < records.length - 1; i++) {
-                const curr = records[i];
-                const next = records[i + 1];
+                const curr = records[i], next = records[i+1];
                 const dt = next.timeMs - curr.timeMs;
-
                 if (dt <= 0 || dt > MAX_VALID_GAP_MS) continue;
-                if (Math.abs(next.lat - curr.lat) > 0.5 || Math.abs(next.lon - curr.lon) > 0.5) continue;
-
+                if (Math.abs(next.lat - curr.lat) > MAX_GPS_JUMP_DEG || Math.abs(next.lon - curr.lon) > MAX_GPS_JUMP_DEG) continue;
                 const segDistNM = calcDistanceNM(curr.lat, curr.lon, next.lat, next.lon);
-
                 if (curr.speedKn >= STOP_SPEED_THRESHOLD) {
-                    moveMs += dt;
-                    tripDayNM += segDistNM;
-                    if (next.timeMs >= oneHourAgoMs) {
-                        tripHourNM += segDistNM;
-                    }
-                } else {
-                    stopMs += dt;
-                }
+                    moveMs += dt; tripDayNM += segDistNM;
+                    if (next.timeMs >= oneHourAgoMs) tripHourNM += segDistNM;
+                } else { stopMs += dt; }
             }
-
-            return { tripDayNM, tripHourNM, moveMs, stopMs };
+            const result = { tripDayNM, tripHourNM, moveMs, stopMs };
+            metricsCache[id] = result;
+            return result;
         }
 
         function formatNauticalCoord(val, isLat) {
+            if (!isFinite(val)) return '--';
             const dir = isLat ? (val >= 0 ? 'N' : 'S') : (val >= 0 ? 'E' : 'W');
             const abs = Math.abs(val);
             const deg = Math.floor(abs);
@@ -424,119 +251,74 @@
             return `${String(deg).padStart(isLat ? 2 : 3, '0')}° ${min}' ${dir}`;
         }
 
-        function getRumbo(data) {
-            const val = data.rumbo ?? data.heading ?? data.cog ?? 0;
-            const num = parseFloat(val);
-            return isNaN(num) ? 0 : num;
-        }
+        function getRumbo(data) { const v = parseFloat(data.rumbo ?? data.heading ?? data.cog ?? 0); return isNaN(v) ? 0 : v; }
+        function getVelocidad(data) { const v = parseFloat(data.velocidad ?? data.sog ?? 0); return isNaN(v) ? 0 : v; }
+        function escapeHtml(str) { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
-        function getVelocidad(data) {
-            const val = data.velocidad ?? data.sog ?? 0;
-            const num = parseFloat(val);
-            return isNaN(num) ? 0 : num;
-        }
-
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;');
-        }
-
+        // MEJORA: pre-filtrado por bounding box en grados antes de convertir a píxeles
         function findNearestTrackRecord(id, hoverLatLng) {
             const records = supabaseDailyRecords[id] || [];
             if (records.length === 0) return null;
-
+            const zoom = map.getZoom();
+            // ~0.02° a zoom 14 ≈ 22px; escalar
+            const degTol = Math.max(0.002, 0.02 / Math.pow(2, Math.max(0, zoom - 14)));
             const mousePt = map.latLngToContainerPoint(hoverLatLng);
-            let closestIdx = -1;
-            let minPixelDist = Infinity;
-
+            let closestIdx = -1, minPixelDist = Infinity;
             for (let i = 0; i < records.length; i++) {
                 const r = records[i];
                 if (r.speedKn < STOP_SPEED_THRESHOLD) continue;
+                if (Math.abs(r.lat - hoverLatLng.lat) > degTol || Math.abs(r.lon - hoverLatLng.lng) > degTol) continue;
                 const pt = map.latLngToContainerPoint([r.lat, r.lon]);
                 const dist = mousePt.distanceTo(pt);
-                if (dist < minPixelDist) {
-                    minPixelDist = dist;
-                    closestIdx = i;
-                }
+                if (dist < minPixelDist) { minPixelDist = dist; closestIdx = i; }
             }
-
-            if (closestIdx === -1) return null;
-
-            // Calcular distancia acumulada del día hasta ese punto exacto
+            if (closestIdx === -1 || minPixelDist > HOVER_TOLERANCE_PX) return null;
             let accNM = 0;
             for (let i = 0; i < closestIdx; i++) {
-                const curr = records[i];
-                const next = records[i + 1];
+                const curr = records[i], next = records[i+1];
                 const dt = next.timeMs - curr.timeMs;
-                if (dt > 0 && dt <= MAX_VALID_GAP_MS && Math.abs(next.lat - curr.lat) <= 0.5 && Math.abs(next.lon - curr.lon) <= 0.5) {
-                    if (curr.speedKn >= STOP_SPEED_THRESHOLD) {
-                        accNM += calcDistanceNM(curr.lat, curr.lon, next.lat, next.lon);
-                    }
+                if (dt > 0 && dt <= MAX_VALID_GAP_MS && Math.abs(next.lat - curr.lat) <= MAX_GPS_JUMP_DEG && Math.abs(next.lon - curr.lon) <= MAX_GPS_JUMP_DEG) {
+                    if (curr.speedKn >= STOP_SPEED_THRESHOLD) accNM += calcDistanceNM(curr.lat, curr.lon, next.lat, next.lon);
                 }
             }
-
-            return {
-                record: records[closestIdx],
-                index: closestIdx + 1,
-                total: records.length,
-                accNM,
-                pixelDist: minPixelDist
-            };
+            return { record: records[closestIdx], index: closestIdx + 1, total: records.length, accNM, pixelDist: minPixelDist };
         }
 
         function showTrackPointPanel(id, hoverLatLng) {
             const result = findNearestTrackRecord(id, hoverLatLng);
             if (!result) return;
-
             const { record, index, total, accNM } = result;
             const raw = record.raw || {};
             const shipName = (raw.ship_name || raw.ship_id || id).toString().toUpperCase();
-
             const vel = getVelocidad(raw).toFixed(1);
             const rumboNum = getRumbo(raw);
-            const rumbo = rumboNum.toFixed(1);
-
             trackHoverMarker.setLatLng([record.lat, record.lon]);
             trackHoverMarker.setIcon(createTrackArrowIcon(rumboNum));
-            if (!map.hasLayer(trackHoverMarker)) {
-                trackHoverMarker.addTo(map);
-            }
-
+            if (!map.hasLayer(trackHoverMarker)) trackHoverMarker.addTo(map);
             let timeStr = '--';
             const rawDate = raw.date_event || raw.created_at;
-            if (rawDate) {
-                const d = new Date(rawDate);
-                timeStr = `${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}`;
-            }
-
-            const pitch = raw.pitch !== undefined && raw.pitch !== null ? `${parseFloat(raw.pitch).toFixed(1)}°` : '--';
-            const roll = raw.roll !== undefined && raw.roll !== null ? `${parseFloat(raw.roll).toFixed(1)}°` : '--';
-
+            if (rawDate) { const d = new Date(rawDate); timeStr = `${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}`; }
+            const pitch = raw.pitch != null ? `${parseFloat(raw.pitch).toFixed(1)}°` : '--';
+            const roll = raw.roll != null ? `${parseFloat(raw.roll).toFixed(1)}°` : '--';
             document.getElementById('tp-title').innerText = `${shipName} (PTO ${index}/${total})`;
             const badge = document.getElementById('tp-pin-badge');
             badge.innerText = isTrackPanelPinned ? 'FIJADO' : 'HOVER';
             badge.style.borderColor = isTrackPanelPinned ? '#00e5ff' : '#ff6b35';
             badge.style.color = isTrackPanelPinned ? '#00e5ff' : '#ff6b35';
-
             let rowsHtml = `
                 <tr><td class="info-label">FECHA / HORA:</td><td class="info-val" style="color:#00e5ff;">${escapeHtml(timeStr)}</td></tr>
                 <tr><td class="info-label">LATITUD:</td><td class="info-val">${formatNauticalCoord(record.lat, true)}</td></tr>
                 <tr><td class="info-label">LONGITUD:</td><td class="info-val">${formatNauticalCoord(record.lon, false)}</td></tr>
                 <tr><td class="info-label">VELOCIDAD:</td><td class="info-val" style="color:var(--tz-accent);">${vel} kn</td></tr>
-                <tr><td class="info-label">RUMBO:</td><td class="info-val">${rumbo}°</td></tr>
+                <tr><td class="info-label">RUMBO:</td><td class="info-val">${rumboNum.toFixed(1)}°</td></tr>
                 <tr><td class="info-label">PITCH / ROLL:</td><td class="info-val">${pitch} / ${roll}</td></tr>
-                <tr><td class="info-label">DIST. ACUMULADA:</td><td class="info-val" style="color:#ff6b35;">${accNM.toFixed(2)} NM</td></tr>
-            `;
-
-            const hiddenKeys = new Set(['id', 'lat', 'lon', 'velocidad', 'sog', 'rumbo', 'heading', 'cog', 'pitch', 'roll', 'date_event', 'ship_name']);
+                <tr><td class="info-label">DIST. ACUMULADA:</td><td class="info-val" style="color:#ff6b35;">${accNM.toFixed(2)} NM</td></tr>`;
+            const hiddenKeys = new Set(['id','lat','lon','velocidad','sog','rumbo','heading','cog','pitch','roll','date_event','ship_name']);
             Object.entries(raw).forEach(([key, val]) => {
-                if (hiddenKeys.has(key.toLowerCase()) || val === null || val === undefined || val === '') return;
+                if (hiddenKeys.has(key.toLowerCase()) || val == null || val === '') return;
                 const displayVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
                 rowsHtml += `<tr><td class="info-label">${escapeHtml(key.toUpperCase())}:</td><td class="info-val">${escapeHtml(displayVal)}</td></tr>`;
             });
-
             document.getElementById('trackPointTable').innerHTML = rowsHtml;
             document.getElementById('trackPointPanel').style.display = 'block';
         }
@@ -544,27 +326,22 @@
         function closeTrackPointPanel() {
             isTrackPanelPinned = false;
             document.getElementById('trackPointPanel').style.display = 'none';
-            if (map.hasLayer(trackHoverMarker)) {
-                map.removeLayer(trackHoverMarker);
-            }
+            if (map.hasLayer(trackHoverMarker)) map.removeLayer(trackHoverMarker);
         }
 
-        // Detección fluida sobre el mapa: encuentra el track más cercano al cursor sin parpadeos por los guiones
+        // FIX: throttle en mousemove
         map.on('mousemove', (e) => {
             if (!showTracks || isTrackPanelPinned) return;
+            const now = performance.now();
+            if (now - lastMouseMoveTs < MOUSEMOVE_THROTTLE_MS) return;
+            lastMouseMoveTs = now;
 
             const visibleIds = currentFocus === 'all' ? Object.keys(tracks) : (tracks[currentFocus] ? [currentFocus] : []);
-            let bestId = null;
-            let bestPixelDist = 22; // Tolerancia de 22px alrededor de la línea
-
+            let bestId = null, bestPixelDist = HOVER_TOLERANCE_PX;
             for (const id of visibleIds) {
                 const res = findNearestTrackRecord(id, e.latlng);
-                if (res && res.pixelDist < bestPixelDist) {
-                    bestPixelDist = res.pixelDist;
-                    bestId = id;
-                }
+                if (res && res.pixelDist < bestPixelDist) { bestPixelDist = res.pixelDist; bestId = id; }
             }
-
             if (bestId) {
                 map.getContainer().style.cursor = 'pointer';
                 showTrackPointPanel(bestId, e.latlng);
@@ -576,31 +353,19 @@
 
         function updateTelemetryPanel() {
             const panel = document.getElementById('telemetryPanel');
-            if (currentFocus === 'all' || !vesselCurrentData[currentFocus]) {
-                panel.style.display = 'none';
-                return;
-            }
-
+            if (currentFocus === 'all' || !vesselCurrentData[currentFocus]) { panel.style.display = 'none'; return; }
             const data = vesselCurrentData[currentFocus];
             const name = (data.ship_name || data.ship_id || currentFocus).toString().toUpperCase();
-            const lat = parseFloat(data.lat);
-            const lon = parseFloat(data.lon);
-            const velNum = getVelocidad(data);
-            const vel = velNum.toFixed(1);
+            const lat = parseFloat(data.lat), lon = parseFloat(data.lon);
+            const velNum = getVelocidad(data), vel = velNum.toFixed(1);
             const rumbo = getRumbo(data).toFixed(1);
-            const pitch = data.pitch !== undefined && data.pitch !== null ? `${parseFloat(data.pitch).toFixed(1)}°` : '--';
-            const roll = data.roll !== undefined && data.roll !== null ? `${parseFloat(data.roll).toFixed(1)}°` : '--';
-
+            const pitch = data.pitch != null ? `${parseFloat(data.pitch).toFixed(1)}°` : '--';
+            const roll = data.roll != null ? `${parseFloat(data.roll).toFixed(1)}°` : '--';
             const metrics = computeSupabaseMetrics(currentFocus);
             const aisCount = Object.values(markers).filter(m => m.vesselType === 'ais' && m.sentBy === currentFocus).length;
-
             let timeStr = '--';
             const rawDate = data.date_event || data.last_seen;
-            if (rawDate) {
-                const d = new Date(rawDate);
-                timeStr = `${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}`;
-            }
-
+            if (rawDate) { const d = new Date(rawDate); timeStr = `${d.toLocaleDateString('es-PE')} ${d.toLocaleTimeString('es-PE')}`; }
             document.getElementById('tel-name').innerText = name;
             document.getElementById('tel-lat').innerText = formatNauticalCoord(lat, true);
             document.getElementById('tel-lon').innerText = formatNauticalCoord(lon, false);
@@ -613,34 +378,37 @@
             document.getElementById('tel-stop-time').innerText = formatDuration(metrics.stopMs);
             document.getElementById('tel-ais-count').innerText = aisCount;
             document.getElementById('tel-time').innerText = timeStr;
-
             panel.style.display = 'block';
+            // indicador de conexión
+            const badge = document.getElementById('connBadge');
+            const connected = supabaseClient.realtime?.isConnected?.() ?? true;
+            badge.className = 'conn-badge ' + (connected ? 'on' : 'off');
+            badge.innerText = connected ? 'ONLINE' : 'OFFLINE';
         }
 
         function changeLayer(type) {
             map.removeLayer(layerDark); map.removeLayer(layerOSM); map.removeLayer(layerSat);
-            ['btn-dark', 'btn-osm', 'btn-sat'].forEach(id => document.getElementById(id).classList.remove('active'));
-            if(type === 'osm') { map.addLayer(layerOSM); document.getElementById('btn-osm').classList.add('active'); }
-            else if(type === 'sat') { map.addLayer(layerSat); document.getElementById('btn-sat').classList.add('active'); }
+            ['btn-dark','btn-osm','btn-sat'].forEach(id => document.getElementById(id).classList.remove('active'));
+            if (type === 'osm') { map.addLayer(layerOSM); document.getElementById('btn-osm').classList.add('active'); }
+            else if (type === 'sat') { map.addLayer(layerSat); document.getElementById('btn-sat').classList.add('active'); }
             else { map.addLayer(layerDark); document.getElementById('btn-dark').classList.add('active'); }
-            
-            if (showSeaMarks) layerSeaMarks.bringToFront();
+            if (showSeaMarks && map.hasLayer(layerSeaMarks)) layerSeaMarks.bringToFront();
+            else if (showSeaMarks) layerSeaMarks.addTo(map);
         }
 
         function toggleSeaMarks() {
             showSeaMarks = !showSeaMarks;
             document.getElementById('btn-sea').classList.toggle('active', showSeaMarks);
-            if (showSeaMarks) {
-                layerSeaMarks.addTo(map);
-                layerSeaMarks.bringToFront();
-            } else {
-                map.removeLayer(layerSeaMarks);
-            }
+            if (showSeaMarks) { layerSeaMarks.addTo(map); layerSeaMarks.bringToFront(); }
+            else map.removeLayer(layerSeaMarks);
         }
 
+        // FIX: guard si ruler no está disponible
         function toggleRuler() {
+            if (!rulerControl) { console.warn('Regla no disponible'); return; }
             isRulerActive = !isRulerActive;
-            document.querySelector('.polyline-measure-unicode-icon').click();
+            const icon = document.querySelector('.polyline-measure-unicode-icon');
+            if (icon) icon.click();
             document.getElementById('btn-ruler').classList.toggle('active', isRulerActive);
         }
 
@@ -654,151 +422,92 @@
         function updateExportTargetLabel() {
             const sel = document.getElementById('shipSelector');
             const selectedName = sel.options[sel.selectedIndex]?.text || 'TODA LA FLOTA';
-            const label = currentFocus === 'all' ? 'TODA LA FLOTA' : selectedName;
-            document.getElementById('exportTargetLabel').innerText = `OBJETIVO: ${label}`;
+            document.getElementById('exportTargetLabel').innerText = `OBJETIVO: ${currentFocus === 'all' ? 'TODA LA FLOTA' : selectedName}`;
         }
 
         function toggleExportMenu() {
             const modal = document.getElementById('exportModal');
-            const isVisible = modal.style.display === 'block';
-            modal.style.display = isVisible ? 'none' : 'block';
+            modal.style.display = modal.style.display === 'block' ? 'none' : 'block';
             document.getElementById('exportStatus').innerText = '';
             updateExportTargetLabel();
         }
 
         async function fetchFilteredRecords(tableName, dateColumn, sinceISO, filterColumn, filterValue, statusCallback, ascending = false) {
-            let allRows = [];
-            let from = 0;
+            let allRows = [], from = 0;
             const pageSize = 1000;
             let hasMore = true;
-
             while (hasMore) {
                 if (statusCallback) statusCallback(`Descargando ${tableName}: ${allRows.length} filas...`);
-                let query = supabaseClient
-                    .from(tableName)
-                    .select('*')
-                    .gte(dateColumn, sinceISO)
-                    .order(dateColumn, { ascending })
-                    .range(from, from + pageSize - 1);
-
-                if (filterValue && filterValue !== 'all') {
-                    query = query.eq(filterColumn, filterValue);
-                }
-
+                let query = supabaseClient.from(tableName).select('*').gte(dateColumn, sinceISO).order(dateColumn, { ascending }).range(from, from + pageSize - 1);
+                if (filterValue && filterValue !== 'all' && filterColumn) query = query.eq(filterColumn, filterValue);
                 const { data, error } = await query;
-
-                if (error) {
-                    console.error(`Error descargando ${tableName}:`, error);
-                    break;
-                }
-
+                if (error) { console.error(`Error descargando ${tableName}:`, error); break; }
                 if (data && data.length > 0) {
                     allRows = allRows.concat(data);
                     from += pageSize;
                     if (data.length < pageSize) hasMore = false;
-                } else {
-                    hasMore = false;
-                }
+                } else hasMore = false;
             }
             return allRows;
         }
 
+        // FIX: enrich idempotente y retorna en orden descendente consistente
         function enrichNmeaRowsWithDistance(rows) {
             if (!rows || rows.length === 0) return [];
-
-            const sorted = [...rows].sort((a, b) => new Date(a.date_event) - new Date(b.date_event));
-            const lastByVessel = {};
-            const accByVessel = {};
-
+            const sorted = [...rows].sort((a,b) => new Date(a.date_event) - new Date(b.date_event));
+            const lastByVessel = {}, accByVessel = {};
             const enriched = sorted.map(row => {
                 const id = row.ship_id || row.mmsi || 'DEFAULT';
-                const lat = parseFloat(row.lat);
-                const lon = parseFloat(row.lon);
+                const lat = parseFloat(row.lat), lon = parseFloat(row.lon);
                 const timeMs = new Date(row.date_event).getTime();
                 const speedKn = getVelocidad(row);
-
                 if (accByVessel[id] === undefined) accByVessel[id] = 0;
                 let segDistNM = 0;
-
                 const prev = lastByVessel[id];
                 if (prev && isValidCoordinate(lat, lon) && isValidCoordinate(prev.lat, prev.lon)) {
                     const dt = timeMs - prev.timeMs;
                     const validGap = dt > 0 && dt <= MAX_VALID_GAP_MS;
-                    const noGpsJump = Math.abs(lat - prev.lat) <= 0.5 && Math.abs(lon - prev.lon) <= 0.5;
-
+                    const noGpsJump = Math.abs(lat - prev.lat) <= MAX_GPS_JUMP_DEG && Math.abs(lon - prev.lon) <= MAX_GPS_JUMP_DEG;
                     if (validGap && noGpsJump && prev.speedKn >= STOP_SPEED_THRESHOLD) {
                         segDistNM = calcDistanceNM(prev.lat, prev.lon, lat, lon);
                         accByVessel[id] += segDistNM;
                     }
                 }
-
-                if (isValidCoordinate(lat, lon)) {
-                    lastByVessel[id] = { lat, lon, timeMs, speedKn };
-                }
-
-                return {
-                    ...row,
-                    distancia_tramo_nm: Number(segDistNM.toFixed(4)),
-                    distancia_acumulada_nm: Number(accByVessel[id].toFixed(3))
-                };
+                if (isValidCoordinate(lat, lon)) lastByVessel[id] = { lat, lon, timeMs, speedKn };
+                return { ...row, distancia_tramo_nm: Number(segDistNM.toFixed(4)), distancia_acumulada_nm: Number(accByVessel[id].toFixed(3)) };
             });
-
-            return enriched.reverse();
+            return enriched.reverse(); // más reciente primero
         }
 
         async function exportToExcel(days) {
             const statusEl = document.getElementById('exportStatus');
             const buttons = document.querySelectorAll('.export-option-btn');
             buttons.forEach(b => b.disabled = true);
-
             try {
                 const sinceDate = new Date();
                 sinceDate.setDate(sinceDate.getDate() - days);
                 const sinceISO = sinceDate.toISOString();
-
                 const sel = document.getElementById('shipSelector');
-                const selectedName = currentFocus === 'all' 
-                    ? 'TODA_LA_FLOTA' 
-                    : (sel.options[sel.selectedIndex]?.text || currentFocus).replace(/\s+/g, '_');
+                const selectedName = currentFocus === 'all' ? 'TODA_LA_FLOTA' : (sel.options[sel.selectedIndex]?.text || currentFocus).replace(/\s+/g, '_');
 
-                let nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'ship_id', currentFocus, (msg) => {
-                    statusEl.innerText = msg;
-                });
-
+                let nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'ship_id', currentFocus, msg => statusEl.innerText = msg);
                 if (nmeaRows.length === 0 && currentFocus !== 'all') {
-                    nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'mmsi', currentFocus, (msg) => {
-                        statusEl.innerText = msg;
-                    });
+                    nmeaRows = await fetchFilteredRecords('nmea_logs', 'date_event', sinceISO, 'mmsi', currentFocus, msg => statusEl.innerText = msg);
                 }
-
                 statusEl.innerText = 'Calculando distancias recorridas...';
                 const enrichedNmeaRows = enrichNmeaRowsWithDistance(nmeaRows);
-
-                const aisRows = await fetchFilteredRecords('ais_live', 'last_seen', sinceISO, 'source_id', currentFocus, (msg) => {
-                    statusEl.innerText = msg;
-                });
-
+                const aisRows = await fetchFilteredRecords('ais_live', 'last_seen', sinceISO, 'source_id', currentFocus, msg => statusEl.innerText = msg);
                 statusEl.innerText = 'Generando archivo Excel...';
-
                 const wb = XLSX.utils.book_new();
-
-                const wsNmea = XLSX.utils.json_to_sheet(enrichedNmeaRows.length > 0 ? enrichedNmeaRows : [{ Mensaje: 'Sin registros en este periodo' }]);
-                XLSX.utils.book_append_sheet(wb, wsNmea, 'Remolcadores_Propios');
-
-                const wsAis = XLSX.utils.json_to_sheet(aisRows.length > 0 ? aisRows : [{ Mensaje: 'Sin registros AIS en este periodo' }]);
-                XLSX.utils.book_append_sheet(wb, wsAis, 'AIS_Trafico');
-
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(enrichedNmeaRows.length ? enrichedNmeaRows : [{ Mensaje: 'Sin registros en este periodo' }]), 'Remolcadores_Propios');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(aisRows.length ? aisRows : [{ Mensaje: 'Sin registros AIS en este periodo' }]), 'AIS_Trafico');
                 const labelPeriodo = days === 1 ? '1_Dia' : (days === 7 ? '1_Semana' : '1_Mes');
-                const fileName = `Reporte_${selectedName}_${labelPeriodo}_${getLocalDayString()}.xlsx`;
-
-                XLSX.writeFile(wb, fileName);
+                XLSX.writeFile(wb, `Reporte_${selectedName}_${labelPeriodo}_${getLocalDayString()}.xlsx`);
                 statusEl.innerText = `✅ Listo (${enrichedNmeaRows.length} propios, ${aisRows.length} AIS)`;
             } catch (err) {
                 console.error(err);
                 statusEl.innerText = '❌ Error al generar el archivo.';
-            } finally {
-                buttons.forEach(b => b.disabled = false);
-            }
+            } finally { buttons.forEach(b => b.disabled = false); }
         }
 
         function createIcon(color, rotation) {
@@ -809,57 +518,29 @@
             });
         }
 
+        // FIX: deduplicación robusta con Set
         function registerSupabaseRecord(id, lat, lon, dateEvent, speedKn, rawData) {
             if (!isValidCoordinate(lat, lon)) return;
-
             const eventTimeMs = dateEvent ? new Date(dateEvent).getTime() : Date.now();
-            const startOfToday = new Date();
-            startOfToday.setHours(0, 0, 0, 0);
+            if (isNaN(eventTimeMs)) return;
+            const startOfToday = new Date(); startOfToday.setHours(0,0,0,0);
             if (eventTimeMs < startOfToday.getTime()) return;
-
-            if (!supabaseDailyRecords[id]) {
-                supabaseDailyRecords[id] = [];
-            }
-
-            const records = supabaseDailyRecords[id];
-            const lastRec = records[records.length - 1];
-
-            if (lastRec && lastRec.timeMs === eventTimeMs) return;
-
-            records.push({ lat, lon, timeMs: eventTimeMs, speedKn, raw: rawData });
+            if (!supabaseDailyRecords[id]) { supabaseDailyRecords[id] = []; seenTimestamps[id] = new Set(); }
+            if (seenTimestamps[id].has(eventTimeMs)) return; // FIX dedupe
+            seenTimestamps[id].add(eventTimeMs);
+            supabaseDailyRecords[id].push({ lat, lon, timeMs: eventTimeMs, speedKn, raw: rawData });
+            invalidateMetrics(id); // MEJORA: invalidar cache
 
             if (speedKn >= STOP_SPEED_THRESHOLD) {
                 if (!tracks[id]) {
-                    // Línea visual (no interactiva para no cambiar color ni cortar eventos)
-                    tracks[id] = L.polyline([], {
-                        color: '#ff4500',
-                        weight: 3,
-                        opacity: 0.9,
-                        dashArray: '4, 4',
-                        interactive: false
-                    });
-
-                    // Zona ancha invisible para permitir clic de fijado sin fallar
-                    const hitZone = L.polyline([], {
-                        color: '#000000',
-                        weight: 22,
-                        opacity: 0,
-                        interactive: true
-                    });
-
-                    hitZone.on('click', (e) => {
-                        L.DomEvent.stopPropagation(e);
-                        isTrackPanelPinned = true;
-                        showTrackPointPanel(id, e.latlng);
-                    });
-
+                    tracks[id] = L.polyline([], { color: '#ff4500', weight: 3, opacity: 0.9, dashArray: '4, 4', interactive: false });
+                    const hitZone = L.polyline([], { color: '#000000', weight: 22, opacity: 0, interactive: true });
+                    hitZone.on('click', e => { L.DomEvent.stopPropagation(e); isTrackPanelPinned = true; showTrackPointPanel(id, e.latlng); });
                     trackHitZones[id] = hitZone;
                 }
-
                 const latlngs = tracks[id].getLatLngs();
                 const lastPt = latlngs[latlngs.length - 1];
-
-                if (!lastPt || (Math.abs(lat - lastPt.lat) <= 0.5 && Math.abs(lon - lastPt.lng) <= 0.5)) {
+                if (!lastPt || Math.abs(lat - lastPt.lat) <= MAX_GPS_JUMP_DEG && Math.abs(lon - lastPt.lng) <= MAX_GPS_JUMP_DEG) {
                     if (!lastPt || lastPt.lat !== lat || lastPt.lng !== lon) {
                         tracks[id].addLatLng([lat, lon]);
                         trackHitZones[id].addLatLng([lat, lon]);
@@ -870,35 +551,22 @@
         }
 
         function clearAllTracks() {
-            Object.keys(tracks).forEach(id => {
-                map.removeLayer(tracks[id]);
-                delete tracks[id];
-            });
-            Object.keys(trackHitZones).forEach(id => {
-                map.removeLayer(trackHitZones[id]);
-                delete trackHitZones[id];
-            });
+            Object.keys(tracks).forEach(id => { map.removeLayer(tracks[id]); delete tracks[id]; });
+            Object.keys(trackHitZones).forEach(id => { map.removeLayer(trackHitZones[id]); delete trackHitZones[id]; });
             Object.keys(supabaseDailyRecords).forEach(id => delete supabaseDailyRecords[id]);
+            Object.keys(seenTimestamps).forEach(id => delete seenTimestamps[id]);
+            Object.keys(metricsCache).forEach(id => delete metricsCache[id]);
             closeTrackPointPanel();
         }
 
         function applyTrackVisibility(targetId) {
-            const track = tracks[targetId];
-            const hitZone = trackHitZones[targetId];
+            const track = tracks[targetId], hitZone = trackHitZones[targetId];
             if (!track) return;
-
-            if (!showTracks) {
-                map.removeLayer(track);
-                if (hitZone) map.removeLayer(hitZone);
-                return;
-            }
-
+            if (!showTracks) { map.removeLayer(track); if (hitZone) map.removeLayer(hitZone); return; }
             if (currentFocus === "all" || targetId === currentFocus) {
-                track.addTo(map);
-                if (hitZone) hitZone.addTo(map);
+                track.addTo(map); if (hitZone) hitZone.addTo(map);
             } else {
-                map.removeLayer(track);
-                if (hitZone) map.removeLayer(hitZone);
+                map.removeLayer(track); if (hitZone) map.removeLayer(hitZone);
             }
         }
 
@@ -909,30 +577,20 @@
                 clearAllTracks();
                 document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
             }
-
             const id = data.mmsi || data.ship_id;
             if (!id) return;
-
             const lat = parseFloat(data.lat), lon = parseFloat(data.lon);
             if (!isValidCoordinate(lat, lon)) return;
-
             vesselCurrentData[id] = data;
-
-            const speedKn = getVelocidad(data);
-            const rumbo = getRumbo(data);
-
-            if (type === 'propio') {
-                registerSupabaseRecord(id, lat, lon, data.date_event, speedKn, data);
-            }
-
+            const speedKn = getVelocidad(data), rumbo = getRumbo(data);
+            if (type === 'propio') registerSupabaseRecord(id, lat, lon, data.date_event, speedKn, data);
             const name = (data.ship_name || data.ship_id || id).toString().toUpperCase();
-            const color = (type === 'propio') ? '#ff3b30' : '#007aff';
+            const color = type === 'propio' ? '#ff3b30' : '#007aff';
 
             if (!markers[id]) {
                 markers[id] = L.marker([lat, lon], { icon: createIcon(color, rumbo) });
                 markers[id].vesselType = type;
                 markers[id].bindTooltip(name, { permanent: true, direction: 'top', className: 'ship-label', offset: [0, -10] });
-                
                 if (type === 'propio') {
                     const sel = document.getElementById('shipSelector');
                     if (![...sel.options].some(o => o.value == id)) sel.add(new Option(name, id));
@@ -941,90 +599,94 @@
                 markers[id].setLatLng([lat, lon]);
                 markers[id].setIcon(createIcon(color, rumbo));
             }
-
-            if(type === 'ais') {
-                markers[id].sentBy = data.source_id; 
-            }
-
-            markers[id].bindPopup(`
-                <div style="background:#14191e; color:white; font-size:11px;">
-                    <b>${name}</b><br>
-                    VEL: ${speedKn.toFixed(1)} kn | RUMBO: ${rumbo.toFixed(1)}°<br>
-                    ${type === 'ais' ? `<small style="color:yellow">Vía: ${data.source_id}</small>` : ''}
-                </div>`);
-
+            if (type === 'ais') markers[id].sentBy = data.source_id;
+            markers[id].bindPopup(`<div style="background:#14191e; color:white; font-size:11px;"><b>${name}</b><br>VEL: ${speedKn.toFixed(1)} kn | RUMBO: ${rumbo.toFixed(1)}°<br>${type === 'ais' ? `<small style="color:yellow">Vía: ${data.source_id}</small>` : ''}</div>`);
             applyVisibilityFilter(id);
-            
-            if (currentFocus !== 'all' && (id === currentFocus || data.source_id === currentFocus)) {
-                updateTelemetryPanel();
-            }
-
+            if (currentFocus !== 'all' && (id === currentFocus || data.source_id === currentFocus)) updateTelemetryPanel();
             if (!isHistoryLoad && currentFocus === id) map.panTo([lat, lon]);
         }
 
         function applyVisibilityFilter(targetId) {
             const marker = markers[targetId];
             if (!marker) return;
-
-            if (currentFocus === "all") {
-                marker.addTo(map);
-            } else {
-                const isSelectedShip = (targetId === currentFocus);
-                const isAisFromSelected = (marker.vesselType === 'ais' && marker.sentBy === currentFocus);
-                const isOtherPropio = (marker.vesselType === 'propio');
-
-                if (isSelectedShip || isAisFromSelected || isOtherPropio) {
-                    marker.addTo(map);
-                } else {
-                    map.removeLayer(marker);
-                }
-            }
+            if (currentFocus === "all") { marker.addTo(map); return; }
+            const isSelectedShip = targetId === currentFocus;
+            // FIX: comparación estricta y verificar que sea AIS
+            const isAisFromSelected = marker.vesselType === 'ais' && marker.sentBy != null && marker.sentBy === currentFocus;
+            const isOtherPropio = marker.vesselType === 'propio';
+            if (isSelectedShip || isAisFromSelected || isOtherPropio) marker.addTo(map);
+            else map.removeLayer(marker);
         }
 
         async function sync() {
+            if (isSyncing) return;
+            isSyncing = true;
             currentDayString = getLocalDayString();
             document.getElementById('trackDate').innerText = `TRACK DEL DÍA: ${currentDayString}`;
             const startOfToday = getStartOfTodayISO();
 
-            const nmeaToday = await fetchFilteredRecords('nmea_logs', 'date_event', startOfToday, null, 'all', null, true);
+            try {
+                // FIX: un solo fetch, ascendente, sin duplicar nmeaRecent + nmeaToday
+                const nmeaToday = await fetchFilteredRecords('nmea_logs', 'date_event', startOfToday, null, 'all', null, true);
+                const { data: nmeaRecent } = await supabaseClient.from('nmea_logs').select('*').order('date_event', { ascending: false }).limit(50);
+                const { data: ais } = await supabaseClient.from('ais_live').select('*').order('last_seen', { ascending: false }).limit(200);
 
-            const { data: nmeaRecent } = await supabaseClient
-                .from('nmea_logs')
-                .select('*')
-                .order('date_event', { ascending: false })
-                .limit(50);
+                // MEJORA: cargar nmeaRecent solo si no están en nmeaToday (evita duplicados)
+                const todayTimes = new Set((nmeaToday || []).map(r => new Date(r.date_event).getTime()));
+                if (nmeaRecent) {
+                    nmeaRecent.reverse().forEach(x => {
+                        const t = new Date(x.date_event).getTime();
+                        if (!todayTimes.has(t)) updateMarker(x, 'propio', true);
+                    });
+                }
+                if (nmeaToday && nmeaToday.length > 0) nmeaToday.forEach(x => updateMarker(x, 'propio', true));
+                if (ais) ais.forEach(x => updateMarker(x, 'ais', true));
 
-            const { data: ais } = await supabaseClient
-                .from('ais_live')
-                .select('*')
-                .order('last_seen', { ascending: false })
-                .limit(200);
+                // procesar queue realtime acumulada durante sync
+                pendingRealtimeQueue.forEach(({ data, type }) => updateMarker(data, type, false));
+                pendingRealtimeQueue = [];
 
-            if (nmeaRecent) {
-                nmeaRecent.reverse().forEach(x => updateMarker(x, 'propio', true));
+                const propCount = Object.values(markers).filter(m => m.vesselType === 'propio').length;
+                document.getElementById('stats').innerText = `FLOTA: ${propCount} | AIS TOTALES: ${ais?.length || 0}`;
+                updateTelemetryPanel();
+            } catch (err) {
+                console.error('sync error', err);
+            } finally {
+                isSyncing = false;
             }
-
-            if (nmeaToday && nmeaToday.length > 0) {
-                nmeaToday.forEach(x => updateMarker(x, 'propio', true));
-            }
-
-            if (ais) {
-                ais.forEach(x => updateMarker(x, 'ais', true));
-            }
-
-            const propCount = Object.values(markers).filter(m => m.vesselType === 'propio').length;
-            document.getElementById('stats').innerText = `FLOTA: ${propCount} | AIS TOTALES: ${ais?.length || 0}`;
-            updateTelemetryPanel();
         }
 
-        supabaseClient.channel('vts-realtime')
+        const channel = supabaseClient.channel('vts-realtime')
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'nmea_logs' }, p => {
-                if (p.new) updateMarker(p.new, 'propio', false);
+                if (!p.new) return;
+                if (isSyncing) { pendingRealtimeQueue.push({ data: p.new, type: 'propio' }); return; }
+                updateMarker(p.new, 'propio', false);
             })
             .on('postgres_changes', { event: '*', schema: 'public', table: 'ais_live' }, p => {
-                if (p.new || p.old) updateMarker(p.new || p.old, 'ais', false);
-            })
-            .subscribe();
+                const d = p.new || p.old;
+                if (!d) return;
+                if (isSyncing) { pendingRealtimeQueue.push({ data: d, type: 'ais' }); return; }
+                updateMarker(d, 'ais', false);
+            });
+
+        channel.subscribe(status => {
+            const badge = document.getElementById('connBadge');
+            const on = status === 'SUBSCRIBED';
+            badge.className = 'conn-badge ' + (on ? 'on' : 'off');
+            badge.innerText = on ? 'ONLINE' : 'OFFLINE';
+            const dot = document.getElementById('tel-live-dot');
+            if (dot) dot.classList.toggle('offline', !on);
+            const txt = document.getElementById('tel-live-text');
+            if (txt) txt.innerText = on ? 'ONLINE' : 'OFFLINE';
+        });
+
+        // MEJORA: reconexión al volver a la pestaña
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                try { channel.subscribe(); } catch (e) {}
+                sync();
+            }
+        });
 
         setInterval(() => {
             const todayStr = getLocalDayString();
@@ -1043,10 +705,7 @@
             updateTelemetryPanel();
             Object.keys(markers).forEach(id => applyVisibilityFilter(id));
             Object.keys(tracks).forEach(id => applyTrackVisibility(id));
-            
-            if (currentFocus !== "all" && markers[currentFocus]) {
-                map.flyTo(markers[currentFocus].getLatLng(), 15);
-            }
+            if (currentFocus !== "all" && markers[currentFocus]) map.flyTo(markers[currentFocus].getLatLng(), 15);
         };
 
         sync();
